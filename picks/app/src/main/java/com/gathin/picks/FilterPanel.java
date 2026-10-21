@@ -98,10 +98,12 @@ final class FilterPanel extends FrameLayout {
         LinearLayout.LayoutParams buttonsParams = new LinearLayout.LayoutParams(-1, -2);
         buttonsParams.topMargin = ui.dp(14);
         panel.addView(buttons, buttonsParams);
-        TextView hint = ui.text("OK: elegir  ·  Atrás: cerrar", 20, Ui.TEXT, ui.regular);
-        hint.setGravity(Gravity.CENTER);
-        hint.setPadding(0, ui.dp(14), 0, 0);
-        panel.addView(hint, new LinearLayout.LayoutParams(-1, -2));
+        // TMDB's terms ask for this credit inside the app; the panel is the one place it covers nothing.
+        TextView credit = ui.text("This product uses the TMDB API but is not endorsed or certified by TMDB.", 14,
+            Ui.TEXT_DIM, ui.regular);
+        credit.setGravity(Gravity.CENTER);
+        credit.setPadding(0, ui.dp(14), 0, 0);
+        panel.addView(credit, new LinearLayout.LayoutParams(-1, -2));
 
         apply.setOnClickListener(v -> { listener.onApply(working); close(); });
         clear.setOnClickListener(v -> { working = Filters.cleared(); refreshChips(); });
