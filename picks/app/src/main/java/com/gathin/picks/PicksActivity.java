@@ -266,9 +266,10 @@ public final class PicksActivity extends Activity implements RowsAdapter.Host, F
     @Override public void onChanged() {
         getSharedPreferences(FILTERS_PREFS, MODE_PRIVATE).edit().putString(FILTERS_KEY, filters.encode()).apply();
         updateSummary();
-        heroCard = null;
+        Card before = heroCard;
         renderRows();
-        rowsView.scrollToPosition(0);
+        // Back to the top only when the card the hero showed is gone from the filtered rows.
+        if (before != heroCard) rowsView.scrollToPosition(0);
     }
 
     @Override public void onClose() {
@@ -337,7 +338,10 @@ public final class PicksActivity extends Activity implements RowsAdapter.Host, F
         handler.postDelayed(() -> {
             state.progressQueued = false;
             if (destroyed || !state.loading) return;
-            state.fetched = state.latest;
+            // A row that already has cards keeps them until the refresh finishes (see RowUpdate).
+            List<Card> next = RowUpdate.displayWhileLoading(state.fetched, state.latest);
+            if (next == state.fetched) return;
+            state.fetched = next;
             renderRows();
         }, PROGRESS_COALESCE_MS);
     }
@@ -362,9 +366,12 @@ public final class PicksActivity extends Activity implements RowsAdapter.Host, F
         }
         emptyMessage.setText(message);
         emptyMessage.setVisibility(message.isEmpty() ? View.GONE : View.VISIBLE);
+        List<List<Card>> visible = new ArrayList<>();
+        for (RowsAdapter.RowItem item : next) visible.add(item.cards);
+        if (heroCard != null && !RowUpdate.containsKey(visible, heroCard.title.key())) heroCard = null;
         if (heroCard == null && !next.isEmpty() && !next.get(0).cards.isEmpty()) {
             heroCard = next.get(0).cards.get(0);
-            hero.show(heroCard, genreNames, ratingFor(heroCard));
+            hero.showNow(heroCard, genreNames, ratingFor(heroCard));
         }
     }
 

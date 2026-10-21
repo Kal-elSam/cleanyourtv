@@ -7,6 +7,7 @@ import android.os.Parcelable;
 import android.text.TextUtils;
 import android.view.*;
 import android.view.animation.DecelerateInterpolator;
+import android.view.animation.LinearInterpolator;
 import android.widget.*;
 import androidx.recyclerview.widget.*;
 import java.util.*;
@@ -102,6 +103,7 @@ final class RowsAdapter extends RecyclerView.Adapter<RowsAdapter.RowHolder> {
         cards.setClipChildren(false);
         cards.setClipToPadding(false);
         cards.setHasFixedSize(true);
+        cards.setItemViewCacheSize(8);
         cards.setRecycledViewPool(cardPool);
         cards.setOverScrollMode(View.OVER_SCROLL_NEVER);
         // Room for the focus scale and glow on every side; the first card still sits on the 48 margin.
@@ -142,18 +144,30 @@ final class RowsAdapter extends RecyclerView.Adapter<RowsAdapter.RowHolder> {
         }
     }
 
-    /** Keeps the focused card on the left margin instead of the minimal scroll that leaves it at the right edge. */
+    /**
+     * Keeps the focused card on the left margin. While keys repeat, each new target restarts the scroll, so the
+     * easing is linear then: a decelerating restart on every card is what made a held key stutter.
+     */
     private final class CardsLayoutManager extends LinearLayoutManager {
-        CardsLayoutManager() { super(ui.context, HORIZONTAL, false); }
+        private long lastRequest;
+        CardsLayoutManager() {
+            super(ui.context, HORIZONTAL, false);
+            setInitialPrefetchItemCount(5);
+        }
         @Override public boolean requestChildRectangleOnScreen(RecyclerView parent, View child, Rect rect,
                                                               boolean immediate, boolean focusedChildRequested) {
             int dx = child.getLeft() - parent.getPaddingLeft();
             if (dx == 0) return false;
-            if (immediate) parent.scrollBy(dx, 0);
-            else parent.smoothScrollBy(dx, 0, new DecelerateInterpolator(), 240);
+            if (immediate) { parent.scrollBy(dx, 0); return true; }
+            long now = android.os.SystemClock.uptimeMillis();
+            boolean repeating = now - lastRequest < 350;
+            lastRequest = now;
+            parent.smoothScrollBy(dx, 0, repeating ? new LinearInterpolator() : new DecelerateInterpolator(),
+                repeating ? 170 : 240);
             return true;
         }
-        @Override protected int getExtraLayoutSpace(RecyclerView.State state) { return ui.dp(CARD_WIDTH * 2); }
+        // Three cards beyond the edge stay laid out, so the next focus target always exists.
+        @Override protected int getExtraLayoutSpace(RecyclerView.State state) { return ui.dp(CARD_WIDTH * 3); }
     }
 
     private static final int TYPE_CARD = 0, TYPE_SKELETON = 1;
@@ -309,14 +323,18 @@ final class RowsAdapter extends RecyclerView.Adapter<RowsAdapter.RowHolder> {
             // The focus never leaves the grid by accident: edges swallow the key, the first row hands Up to the hero.
             root.setOnKeyListener((view, keyCode, event) -> {
                 if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
-                int at = getBindingAdapterPosition(), rowAt = adapter.owner.getBindingAdapterPosition();
+                int direction;
                 switch (keyCode) {
-                    case KeyEvent.KEYCODE_DPAD_LEFT: return at == 0;
-                    case KeyEvent.KEYCODE_DPAD_RIGHT: return at == adapter.getItemCount() - 1;
-                    case KeyEvent.KEYCODE_DPAD_DOWN: return rowAt == RowsAdapter.this.getItemCount() - 1;
-                    case KeyEvent.KEYCODE_DPAD_UP:
-                        if (rowAt == 0) { host.focusHero(); return true; }
-                        return false;
+                    case KeyEvent.KEYCODE_DPAD_LEFT: direction = FocusRules.LEFT; break;
+                    case KeyEvent.KEYCODE_DPAD_RIGHT: direction = FocusRules.RIGHT; break;
+                    case KeyEvent.KEYCODE_DPAD_UP: direction = FocusRules.UP; break;
+                    case KeyEvent.KEYCODE_DPAD_DOWN: direction = FocusRules.DOWN; break;
+                    default: return false;
+                }
+                switch (FocusRules.cardKey(direction, getBindingAdapterPosition(), adapter.getItemCount(),
+                        adapter.owner.getBindingAdapterPosition(), RowsAdapter.this.getItemCount())) {
+                    case SWALLOW: return true;
+                    case HERO: host.focusHero(); return true;
                     default: return false;
                 }
             });
@@ -346,6 +364,7 @@ final class RowsAdapter extends RecyclerView.Adapter<RowsAdapter.RowHolder> {
 
         void release() {
             card = null;
+            bitmaps.cancel(art);
             art.animate().cancel();
             art.setTag(null);
             art.setImageDrawable(null);

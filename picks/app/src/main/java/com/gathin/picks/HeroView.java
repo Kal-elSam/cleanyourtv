@@ -19,6 +19,7 @@ import com.gathin.picks.Models.*;
  */
 final class HeroView extends FrameLayout {
     private static final long ART_DEBOUNCE_MS = 150;
+    private static final long SHOW_DEBOUNCE_MS = 70;
     private static final long CROSSFADE_MS = 400;
 
     private final Ui ui;
@@ -30,7 +31,9 @@ final class HeroView extends FrameLayout {
     private int watchColor = Ui.ACCENT;
     private final int artWidth;
     private String wanted = "";
-    private Runnable pendingArt;
+    private Runnable pendingArt, pendingShow;
+    private java.util.concurrent.Future<?> artTask;
+    private String shownKey = "";
 
     HeroView(Ui ui, BitmapLoader bitmaps) {
         super(ui.context);
@@ -139,6 +142,25 @@ final class HeroView extends FrameLayout {
 
     /** Shows a card's details at once; its backdrop follows after the debounce. */
     void show(Card card, Map<Integer, String> genreNames, String omdb) {
+        // Holding a key moves focus every ~100 ms; laying out five text views per step is wasted work, so only
+        // the card the focus settles on (after a very short pause) is drawn. The backdrop waits a little longer.
+        if (pendingShow != null) handler.removeCallbacks(pendingShow);
+        if (card.title.key().equals(shownKey)) { pendingShow = null; return; }
+        pendingShow = () -> {
+            pendingShow = null;
+            shownKey = card.title.key();
+            showDetails(card, genreNames, omdb);
+            glow.tintTo(Rules.serviceColor(card.choice.option.service));
+            requestArt(card.title.heroUrl());
+        };
+        handler.postDelayed(pendingShow, SHOW_DEBOUNCE_MS);
+    }
+
+    /** First card of a screen: no need to wait. */
+    void showNow(Card card, Map<Integer, String> genreNames, String omdb) {
+        if (pendingShow != null) handler.removeCallbacks(pendingShow);
+        pendingShow = null;
+        shownKey = card.title.key();
         showDetails(card, genreNames, omdb);
         glow.tintTo(Rules.serviceColor(card.choice.option.service));
         requestArt(card.title.heroUrl());
@@ -175,13 +197,16 @@ final class HeroView extends FrameLayout {
         wanted = url;
         if (pendingArt != null) handler.removeCallbacks(pendingArt);
         pendingArt = null;
+        // A backdrop already being decoded for a card the focus has left is wasted CPU: drop it.
+        if (artTask != null) artTask.cancel(true);
+        artTask = null;
         if (url.isEmpty()) {
             base.setImageDrawable(null);
             top.animate().cancel();
             top.animate().alpha(0f).setDuration(CROSSFADE_MS).start();
             return;
         }
-        pendingArt = () -> bitmaps.load(url, artWidth, 720, bitmap -> { if (url.equals(wanted)) crossfade(bitmap); });
+        pendingArt = () -> artTask = bitmaps.load(url, artWidth, 720, bitmap -> { if (url.equals(wanted)) crossfade(bitmap); });
         handler.postDelayed(pendingArt, ART_DEBOUNCE_MS);
     }
 

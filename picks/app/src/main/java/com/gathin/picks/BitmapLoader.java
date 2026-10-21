@@ -22,8 +22,17 @@ public final class BitmapLoader implements AutoCloseable {
             (int) Math.min(40L * 1024 * 1024, Runtime.getRuntime().maxMemory() / 6)) {
         @Override protected int sizeOf(String key, Bitmap bitmap) { return bitmap.getByteCount(); }
     };
+    // Decoding never competes with the UI thread for CPU: background priority, and the hero has a lane of its own
+    // so a flood of card art cannot delay (or be delayed by) the backdrop.
+    private static final ThreadFactory BACKGROUND = task -> new Thread(() -> {
+        android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
+        task.run();
+    }, "images");
     private final ThreadPoolExecutor workers = new ThreadPoolExecutor(3, 3, 0, TimeUnit.MILLISECONDS,
-        new ArrayBlockingQueue<>(120), new ThreadPoolExecutor.DiscardOldestPolicy());
+        new ArrayBlockingQueue<>(120), BACKGROUND, new ThreadPoolExecutor.DiscardOldestPolicy());
+    private final ThreadPoolExecutor wide = new ThreadPoolExecutor(1, 1, 0, TimeUnit.MILLISECONDS,
+        new LinkedBlockingQueue<>(), BACKGROUND);
+    private final Map<ImageView, Future<?>> pending = new WeakHashMap<>();
     private final Handler main = new Handler(Looper.getMainLooper());
     private final File directory;
     private final Transport transport;
@@ -45,24 +54,31 @@ public final class BitmapLoader implements AutoCloseable {
             view.setImageBitmap(cached);
             return;
         }
-        fetch(url, maxWidth, maxHeight, bitmap -> {
+        cancel(view);
+        pending.put(view, fetch(workers, url, maxWidth, maxHeight, bitmap -> {
             if (!url.equals(view.getTag())) return;
             view.setAlpha(0f);
             view.setImageBitmap(bitmap);
             view.animate().alpha(1f).setDuration(160).start();
-        });
+        }));
+    }
+
+    /** Drops a queued or running load for a view that was recycled; its result would be thrown away anyway. */
+    public void cancel(ImageView view) {
+        Future<?> task = pending.remove(view);
+        if (task != null) task.cancel(true);
     }
 
     /** Delivers the bitmap on the main thread, immediately when it is already in memory. */
-    public void load(String url, int maxWidth, int maxHeight, Consumer<Bitmap> done) {
-        if (url.isEmpty() || closed) return;
+    public Future<?> load(String url, int maxWidth, int maxHeight, Consumer<Bitmap> done) {
+        if (url.isEmpty() || closed) return null;
         Bitmap cached = memory.get(key(url, maxWidth));
-        if (cached != null) done.accept(cached);
-        else fetch(url, maxWidth, maxHeight, done);
+        if (cached != null) { done.accept(cached); return null; }
+        return fetch(wide, url, maxWidth, maxHeight, done);
     }
 
-    private void fetch(String url, int maxWidth, int maxHeight, Consumer<Bitmap> done) {
-        workers.execute(() -> {
+    private Future<?> fetch(ExecutorService lane, String url, int maxWidth, int maxHeight, Consumer<Bitmap> done) {
+        return lane.submit(() -> {
             try {
                 if (!directory.isDirectory() && !directory.mkdirs()) return;
                 File file = new File(directory, DiskStore.hash(url));
@@ -126,6 +142,7 @@ public final class BitmapLoader implements AutoCloseable {
     @Override public void close() {
         closed = true;
         workers.shutdownNow();
+        wide.shutdownNow();
         main.removeCallbacksAndMessages(null);
         memory.evictAll();
     }
