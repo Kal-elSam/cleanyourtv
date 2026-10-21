@@ -131,9 +131,12 @@ public final class PicksActivity extends Activity implements RowsAdapter.Host, F
         emptyMessage.setPadding(ui.dp(80), 0, ui.dp(80), 0);
         rowsHost.addView(emptyMessage, new FrameLayout.LayoutParams(-1, -1));
         lower.addView(rowsHost, new LinearLayout.LayoutParams(-1, 0, 1f));
-        lower.addView(buildHintBar());
         content.addView(lower, new LinearLayout.LayoutParams(-1, 0, 48f));
         screen.addView(content, new FrameLayout.LayoutParams(-1, -1));
+        // Floats over the rows with no band of its own, so it takes no space from the cards.
+        hintBar = buildHintBar();
+        screen.addView(hintBar, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
+        showHint();
 
         panel = new FilterPanel(ui, this);
         screen.addView(panel, new FrameLayout.LayoutParams(-1, -1));
@@ -141,14 +144,18 @@ public final class PicksActivity extends Activity implements RowsAdapter.Host, F
         updateSummary();
     }
 
-    /** Fixed bottom bar: what the remote does, with the TMDB attribution on its own right-hand side. */
+    /**
+     * Bottom line: what the remote does, with the TMDB attribution on its right-hand side. The hint shows at
+     * start and after HINT_IDLE_MS without a key press, and fades HINT_VISIBLE_MS after the remote is used;
+     * the TMDB attribution fades with it so it never sits on top of the cards.
+     */
     private View buildHintBar() {
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setBackgroundColor(0xFF0E0E10);
-        bar.setPadding(ui.dp(48), ui.dp(8), ui.dp(48), ui.dp(8));
-        TextView hint = ui.text("OK: ver  ·  Atrás: salir", 20, Ui.TEXT, ui.medium);
+        bar.setPadding(ui.dp(48), ui.dp(8), ui.dp(48), ui.dp(10));
+        hint = ui.text("OK: ver  ·  Atrás: salir", 20, Ui.TEXT, ui.medium);
+        hint.setShadowLayer(ui.dp(6), 0, 0, 0xE6000000);
         bar.addView(hint, new LinearLayout.LayoutParams(-2, -2));
         TextView tmdb = ui.text("TMDB  ·  This product uses the TMDB API but is not endorsed or certified by TMDB.", 14,
             Ui.TEXT_DIM, ui.regular);
@@ -157,8 +164,30 @@ public final class PicksActivity extends Activity implements RowsAdapter.Host, F
         tmdb.setEllipsize(android.text.TextUtils.TruncateAt.END);
         LinearLayout.LayoutParams tmdbParams = new LinearLayout.LayoutParams(0, -2, 1f);
         tmdbParams.setMarginStart(ui.dp(32));
+        tmdb.setShadowLayer(ui.dp(4), 0, 0, 0xE6000000);
         bar.addView(tmdb, tmdbParams);
         return bar;
+    }
+
+    private static final long HINT_VISIBLE_MS = 5_000, HINT_IDLE_MS = 30_000;
+    private TextView hint;
+    private View hintBar;
+    private final Runnable hideHint = () -> hintBar.animate().alpha(0f).setDuration(400);
+    private final Runnable showHintAgain = this::showHint;
+
+    private void showHint() {
+        hintBar.animate().alpha(1f).setDuration(400);
+        handler.removeCallbacks(hideHint);
+    }
+
+    @Override public boolean dispatchKeyEvent(android.view.KeyEvent event) {
+        if (hint != null && event.getAction() == android.view.KeyEvent.ACTION_DOWN) {
+            handler.removeCallbacks(showHintAgain);
+            handler.removeCallbacks(hideHint);
+            handler.postDelayed(hideHint, HINT_VISIBLE_MS);
+            handler.postDelayed(showHintAgain, HINT_IDLE_MS);
+        }
+        return super.dispatchKeyEvent(event);
     }
 
     private View buildTabBar() {
