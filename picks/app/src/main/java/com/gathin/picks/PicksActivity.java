@@ -17,7 +17,7 @@ import java.util.concurrent.*;
 import android.view.animation.DecelerateInterpolator;
 import com.gathin.picks.Models.*;
 
-public final class PicksActivity extends Activity implements RowsAdapter.Host, FilterPanel.Listener {
+public final class PicksActivity extends Activity implements RowsAdapter.Host, FilterScreen.Listener {
     private static final String FILTERS_PREFS = "filters", FILTERS_KEY = "filters_v2", LEGACY_FILTERS_KEY = "value";
     private static final long PROGRESS_COALESCE_MS = 200;
 
@@ -54,7 +54,8 @@ public final class PicksActivity extends Activity implements RowsAdapter.Host, F
     private TextView[] tabViews;
     private TextView filtersButton, summary, emptyMessage;
     private LinearLayout content;
-    private FilterPanel panel;
+    private FilterScreen panel;
+    private volatile Map<String, String> logoUrls = Collections.emptyMap();
     private boolean destroyed;
 
     @Override public void onCreate(Bundle savedInstanceState) {
@@ -77,6 +78,14 @@ public final class PicksActivity extends Activity implements RowsAdapter.Host, F
         buildScreen();
         selectTab(Tabs.HOME);
         loadGenres();
+        loadLogos();
+    }
+
+    private void loadLogos() {
+        rows.execute(() -> {
+            Map<String, String> found = repository.logos();
+            runOnUiThread(() -> { if (!destroyed && !found.isEmpty()) logoUrls = found; });
+        });
     }
 
     private void loadGenres() {
@@ -86,6 +95,7 @@ public final class PicksActivity extends Activity implements RowsAdapter.Host, F
                 if (destroyed || names.isEmpty()) return;
                 genreNames = names;
                 updateSummary();
+                panel.refreshValues();
                 if (heroCard != null) hero.showDetails(heroCard, genreNames, ratingFor(heroCard));
             });
         });
@@ -134,7 +144,7 @@ public final class PicksActivity extends Activity implements RowsAdapter.Host, F
         content.addView(lower, new LinearLayout.LayoutParams(-1, 0, 48f));
         screen.addView(content, new FrameLayout.LayoutParams(-1, -1));
 
-        panel = new FilterPanel(ui, this);
+        panel = new FilterScreen(ui, bitmaps, this);
         screen.addView(panel, new FrameLayout.LayoutParams(-1, -1));
         setContentView(screen);
         updateSummary();
@@ -249,11 +259,11 @@ public final class PicksActivity extends Activity implements RowsAdapter.Host, F
 
     private void openFilters() {
         content.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
-        panel.open(filters, genreNames);
+        panel.open(filters, genreNames, logoUrls);
     }
 
-    @Override public void onApply(Filters next) {
-        filters = next;
+    /** Filters change in place while the screen is open: save them and redraw the rows behind at once. */
+    @Override public void onChanged() {
         getSharedPreferences(FILTERS_PREFS, MODE_PRIVATE).edit().putString(FILTERS_KEY, filters.encode()).apply();
         updateSummary();
         heroCard = null;
@@ -278,6 +288,7 @@ public final class PicksActivity extends Activity implements RowsAdapter.Host, F
             for (RowState state : states.values()) state.retryAt = 0;
         }
         if (genreNames.isEmpty()) loadGenres();
+        if (logoUrls.isEmpty()) loadLogos();
         ensureLoaded();
     }
 

@@ -67,4 +67,27 @@ public final class WatchProviders {
         }
         return options;
     }
+
+    /** Service key to provider logo URL (92 px) from a /watch/providers list; the primary id's logo wins. */
+    public static Map<String, String> logos(String json) throws JSONException {
+        JSONArray results = new JSONObject(json).getJSONArray("results");
+        Map<String, String> logos = new LinkedHashMap<>();
+        Map<String, Integer> rank = new HashMap<>();
+        for (int i = 0; i < results.length(); i++) {
+            JSONObject provider = results.optJSONObject(i);
+            if (provider == null || provider.isNull("logo_path")) continue;
+            String path = provider.optString("logo_path", "");
+            int id = provider.optInt("provider_id", 0);
+            String service = serviceForId(id);
+            if (path.isEmpty() || service.isEmpty()) continue;
+            int position = 0;
+            int[] ids = IDS.get(service);
+            for (int j = 0; j < ids.length; j++) if (ids[j] == id) position = j;
+            if (!rank.containsKey(service) || position < rank.get(service)) {
+                rank.put(service, position);
+                logos.put(service, Models.Title.IMAGE_BASE + "w92" + path);
+            }
+        }
+        return logos;
+    }
 }

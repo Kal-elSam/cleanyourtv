@@ -24,6 +24,8 @@ Branch: main (pushed to fork branch `sony-bravia-vh21`, per owner: "aqui no necs
 
 - **S16 — Easy for older people.** User: "tambien cosndiera que personas mayores podrian usarlo, asi que debe de ser de facil uso y intuitivbo" and "en genral,m el visual se piuerde un poco, algunos buttosn de filtros por ejemnpo no son tan sencillos de mover", accepting the proposed list: larger text (card titles ~30% larger, nothing small at 3 m), higher contrast (no gray text over images, stronger hero scrim), unmistakable focus (thick white border plus glow), full service names instead of initials, big "▶ Ver en <servicio>" hero button, no on-screen hint text (owner: "hay que quitarla totalmente, por que ese texto estorba"; TMDB credit lives in the Filtros panel), no VPN by default (only what plays directly in Mexico; VPN enabled from Filtros), fewer rows on Inicio with the most relevant first, softer animations; fix clipped card year/rating line, stray "2026" under the tabs, cramped TMDB footer; D-pad navigation must never lose the focus and the filter panel must be simple to move through.
 
+- **S17 — Filter screen redesign.** User: "el planel de filtros esta hoprrible, sui sieno ui es pesimo" and approved ("si") the proposal: full-screen two-column filter screen like Android TV Settings; left column of large categories (Servicios, Año, Disponibilidad, Nota mínima, Géneros) each showing its current value; right column shows that category's options as a fully visible wrapping grid (nothing hidden off-screen); Up/Down changes category, Right enters the options; changes apply instantly (no "Aplicar"), Back returns to the results, one "Restablecer" button; services with their real logos and a ✓ on every active one; all genre names in Spanish.
+
 ## Tasks
 
 | ID | Specs | Route | Status | Evidence |
@@ -38,6 +40,8 @@ Branch: main (pushed to fork branch `sony-bravia-vh21`, per owner: "aqui no necs
 | T6 | S14 S15 | delegated (team-builder; Writer reason: context backstop, large UI unit) | done (pending owner check on TV) | 104 tests pass (parent re-ran); installed, hero + tabs + landscape cards render with live data |
 
 | T7 | S16 | delegated (team-builder, same writer as T6; context backstop) | done (pending owner check) | 108 tests pass (parent re-ran); TV screenshot: thick white focus, Ver en button, full service names, hint bar |
+
+| T8 | S17 | delegated (team-builder, same writer; context backstop) | done (pending owner check) | 126 tests pass (parent re-ran); TV screenshot: two-column screen, real logos, all services checked |
 
 ## Log
 
@@ -55,3 +59,4 @@ Branch: main (pushed to fork branch `sony-bravia-vh21`, per owner: "aqui no necs
 - L11 Analysis: rows used one TMDB page; Streaming Availability 30/day cap gated which titles appear. TMDB MX provider ids: Netflix 8, Prime 119, Disney 337, HBO Max 1899, Paramount Plus 531, Apple TV 350, Crunchyroll 283.
 - L12 User: "si, mejoro bastamnte, pero aun hay algunos detalles visuales com otal que mejorar, tambien cosndiera que personas mayores podrian usarlo, asi que debe de ser de facil uso y intuitivbo" / "tgambienla navbegacion con elk control tien ciertos detalles" / "pues en genral,m el visual se piuerde un poco, algunos buttosn de filtros por ejemnpo no son tan sencillos de mover, me explico? sumadoa todo lo que dijiste anteiroemente"
 - L13 User: "dejaste una brria abajo de ayuda donde tenemos el ok y atras, pero estuva visualmente" / "hay que quitarla totalmente, por que ese texto estorba"
+- L14 User: "ok quedo bien, ajhora el planel de filtros esta hoprrible, sui sieno ui es pesimo" / "si". Parent saw on TV: services and genres overflow off-screen, "Servicios" heading clipped, no ✓ on services while all active, English TV genres ("Action & Adventure").

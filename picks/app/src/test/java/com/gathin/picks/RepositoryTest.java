@@ -46,6 +46,7 @@ public class RepositoryTest {
         }
         public String imdb(Title title) { return "tt1"; }
         public Map<Integer, String> genres() { return Collections.emptyMap(); }
+        public Map<String, String> logos() { return Collections.emptyMap(); }
     }
     private static Repository repo(Sources.Tmdb tmdb, Sources.AnimeFeed... feeds) {
         return new Repository(tmdb, noStreamingAvailability(), noRatings(), Arrays.asList(feeds), () -> NOW);

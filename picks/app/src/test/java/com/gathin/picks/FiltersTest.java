@@ -163,4 +163,117 @@ public class FiltersTest {
             assertEquals(stored, 0, decoded.minRating);
         }
     }
+
+    private static final List<String> ALL = Rules.SERVICES;
+
+    @Test public void allServicesMeansEveryServiceTileIsChecked() {
+        Filters filters = new Filters();
+        for (String service : ALL) assertTrue(service, filters.serviceOn(service));
+    }
+    @Test public void deselectingOneFromAllLeavesTheOthersChecked() {
+        Filters filters = new Filters();
+        filters.toggleService("hbo");
+        assertFalse(filters.serviceOn("hbo"));
+        for (String service : ALL) if (!service.equals("hbo")) assertTrue(service, filters.serviceOn(service));
+        assertEquals(ALL.size() - 1, filters.services.size());
+    }
+    @Test public void selectingTheMissingOneGoesBackToAll() {
+        Filters filters = new Filters();
+        filters.toggleService("hbo");
+        filters.toggleService("hbo");
+        assertTrue(filters.services.isEmpty());
+        assertTrue(filters.serviceOn("hbo"));
+    }
+    @Test public void deselectingTheLastServiceReselectsEverything() {
+        Filters filters = new Filters();
+        for (String service : ALL) if (!service.equals("netflix")) filters.toggleService(service);
+        assertEquals(new TreeSet<>(Collections.singleton("netflix")), filters.services);
+        filters.toggleService("netflix");
+        assertTrue(filters.services.isEmpty());
+        for (String service : ALL) assertTrue(service, filters.serviceOn(service));
+    }
+    @Test public void yearsFollowTheSameAllCheckedAndLastOneRules() {
+        Filters filters = new Filters();
+        assertTrue(filters.yearOn(Filters.YEAR_CURRENT));
+        assertFalse(filters.yearOn(Filters.YEAR_OLDER));
+        filters.toggleYear(Filters.YEAR_CURRENT);
+        assertTrue(filters.years.isEmpty());
+        assertTrue(filters.yearOn(Filters.YEAR_OLDER));
+        filters.toggleYear(Filters.YEAR_OLDER);
+        assertFalse(filters.yearOn(Filters.YEAR_OLDER));
+        assertTrue(filters.yearOn(Filters.YEAR_PREVIOUS));
+    }
+    @Test public void availabilityNeverEndsWithBothOff() {
+        Filters filters = new Filters();
+        filters.toggleHere();
+        assertTrue(filters.here && filters.vpn);
+        filters.toggleVpn();
+        assertTrue(filters.here && !filters.vpn);
+        filters.toggleVpn();
+        filters.toggleHere();
+        assertTrue(!filters.here && filters.vpn);
+        filters.toggleVpn();
+        assertTrue(filters.here && filters.vpn);
+    }
+    @Test public void genreTileTogglesEveryIdOfAMergedGenre() {
+        Filters filters = new Filters();
+        List<Integer> ids = Arrays.asList(18, 9002);
+        assertFalse(filters.genreOn(ids));
+        filters.toggleGenre(ids);
+        assertTrue(filters.genreOn(ids));
+        assertEquals(new TreeSet<>(ids), filters.genres);
+        filters.toggleGenre(ids);
+        assertTrue(filters.genres.isEmpty());
+    }
+    @Test public void decodingAllServicesStoresThemAsAll() {
+        Filters filters = new Filters();
+        filters.services.addAll(ALL);
+        assertTrue(Filters.decode(filters.encode()).services.isEmpty());
+    }
+    @Test public void resetRestoresTheDefaultsInPlace() {
+        Filters filters = new Filters();
+        filters.toggleService("hbo");
+        filters.years.clear();
+        filters.genres.add(18);
+        filters.vpn = true;
+        filters.here = false;
+        filters.minRating = 8;
+        filters.reset();
+        assertTrue(filters.isDefault());
+        assertEquals(new TreeSet<>(Collections.singleton(Filters.YEAR_CURRENT)), filters.years);
+        assertTrue(filters.here && !filters.vpn);
+        assertTrue(filters.services.isEmpty() && filters.genres.isEmpty());
+        assertEquals(0, filters.minRating);
+    }
+    @Test public void categoryValuesSummarizeEachChoice() {
+        Map<Integer, String> names = new HashMap<>();
+        names.put(18, "Drama");
+        names.put(35, "Comedia");
+        names.put(80, "Crimen");
+        Filters filters = new Filters();
+        assertEquals("Todos", filters.value(Filters.CAT_SERVICES, NOW, names));
+        assertEquals("2026", filters.value(Filters.CAT_YEAR, NOW, names));
+        assertEquals("Solo aquí", filters.value(Filters.CAT_AVAILABILITY, NOW, names));
+        assertEquals("Todas", filters.value(Filters.CAT_RATING, NOW, names));
+        assertEquals("Todos", filters.value(Filters.CAT_GENRES, NOW, names));
+        filters.services.addAll(Arrays.asList("netflix", "hbo", "apple", "paramount"));
+        assertEquals("Netflix, Max +2", filters.value(Filters.CAT_SERVICES, NOW, names));
+        filters.services.clear();
+        filters.services.addAll(Arrays.asList("netflix", "hbo"));
+        assertEquals("Netflix, Max", filters.value(Filters.CAT_SERVICES, NOW, names));
+        filters.years.add(Filters.YEAR_PREVIOUS);
+        assertEquals("2026, 2025", filters.value(Filters.CAT_YEAR, NOW, names));
+        filters.years.clear();
+        assertEquals("Todos", filters.value(Filters.CAT_YEAR, NOW, names));
+        filters.vpn = true;
+        assertEquals("Aquí y con VPN", filters.value(Filters.CAT_AVAILABILITY, NOW, names));
+        filters.here = false;
+        assertEquals("Solo con VPN", filters.value(Filters.CAT_AVAILABILITY, NOW, names));
+        filters.minRating = 7;
+        assertEquals("7+", filters.value(Filters.CAT_RATING, NOW, names));
+        filters.genres.addAll(Arrays.asList(18, 35));
+        assertEquals("Drama, Comedia", filters.value(Filters.CAT_GENRES, NOW, names));
+        filters.genres.add(80);
+        assertEquals("Drama, Comedia +1", filters.value(Filters.CAT_GENRES, NOW, names));
+    }
 }

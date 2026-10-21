@@ -35,15 +35,21 @@ directory cleanup also removes generated builds; rerun Gradle to recreate them.
 
 - **Screen**: tabs Inicio · Películas · Series · Anime · Asiáticas plus a "Filtros"
   button; a hero (focused title's backdrop, details, a large "▶ Ver en <servicio>"
-  button); rows of 16:9 cards; a fixed bottom bar "OK: ver · Atrás: salir" with the
-  TMDB attribution. Inicio has three rows (Tendencias globales, Lo más popular en tus
+  button); rows of 16:9 cards; no on-screen hint bar (the TMDB credit is at the bottom of the
+  filter screen). Inicio has three rows (Tendencias globales, Lo más popular en tus
   servicios, Series coreanas y asiáticas); anime lives in its own tab.
 - **D-pad**: every focusable gets a thick white border, glow and a calm 1.06 scale.
   Down from the tabs reaches the hero button; Up from the first row reaches it too,
   and Up from it returns to the tabs. Edges swallow the key instead of losing focus.
-  The filter panel is a vertical list of sections, each one row of large chips
-  (Left/Right inside, Up/Down between, Down from the last to "Aplicar"); selected
-  chips are filled with a check mark. Back closes the panel, or exits.
+  "Filtros" opens a full-screen, two-column screen like Android TV Settings:
+  categories on the left (Servicios, Año, Disponibilidad, Nota mínima, Géneros, each
+  with its current value, plus "Restablecer"), the focused category's options on the
+  right as a wrapping grid. Up/Down change category, Right enters the grid, Left from
+  its first column returns, OK toggles. Changes apply to the rows at once and are
+  saved; selected tiles are filled with a check mark (every service shows it while
+  "all" is active, and deselecting the last one selects all again). Service tiles use
+  the TMDB provider logos; genre names are all in Spanish, movie and series genres
+  with the same name merged. Back closes the screen, or exits.
 - **Availability** comes only from TMDB watch providers (flatrate): Mexico by
   provider id (ad tiers and channels included), the VPN countries by provider name.
   Default filters show only what plays in Mexico; "Con VPN" is enabled from Filtros.

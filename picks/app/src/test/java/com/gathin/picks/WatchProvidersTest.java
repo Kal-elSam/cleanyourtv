@@ -59,4 +59,14 @@ public class WatchProvidersTest {
         assertTrue(WatchProviders.options("{\"results\":{\"MX\":{\"flatrate\":[{\"provider_id\":11,\"provider_name\":\"MUBI\"}]}}}").isEmpty());
         assertTrue(WatchProviders.options("{\"results\":{}}").isEmpty());
     }
+    @Test public void logosComeFromThePrimaryProviderIdOfEachHouseholdService() throws Exception {
+        String json = "{\"results\":[{\"provider_id\":1796,\"logo_path\":\"/ads.jpg\"},{\"provider_id\":8,\"logo_path\":\"/n.jpg\"},"
+            + "{\"provider_id\":11,\"logo_path\":\"/mubi.jpg\"},{\"provider_id\":337,\"logo_path\":\"/d.jpg\"},"
+            + "{\"provider_id\":119,\"logo_path\":null},{\"provider_id\":2100,\"logo_path\":\"/chan.jpg\"}]}";
+        Map<String, String> logos = WatchProviders.logos(json);
+        assertEquals("https://image.tmdb.org/t/p/w92/n.jpg", logos.get("netflix"));
+        assertEquals("https://image.tmdb.org/t/p/w92/d.jpg", logos.get("disney"));
+        assertEquals("https://image.tmdb.org/t/p/w92/chan.jpg", logos.get("prime"));
+        assertEquals(2 + 1, logos.size());
+    }
 }

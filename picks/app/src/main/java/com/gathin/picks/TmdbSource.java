@@ -91,10 +91,23 @@ public final class TmdbSource implements Sources.Tmdb {
     @Override public Map<Integer, String> genres() {
         Map<Integer, String> names = new HashMap<>();
         for (String type : Arrays.asList("movie", "tv")) {
-            try { names.putAll(Parsers.genres(get("/genre/" + type + "/list"))); }
+            try { names.putAll(Genres.localize(Parsers.genres(get("/genre/" + type + "/list")))); }
             catch (Exception ignored) { /* Genre names are cosmetic; the filter falls back to the id. */ }
         }
         return names;
+    }
+
+    @Override public Map<String, String> logos() {
+        Map<String, String> logos = new HashMap<>();
+        for (String type : Arrays.asList("movie", "tv")) {
+            try {
+                for (Map.Entry<String, String> logo : WatchProviders.logos(
+                        get("/watch/providers/" + type + "?watch_region=MX", DiskStore.SEVEN_DAYS)).entrySet()) {
+                    logos.putIfAbsent(logo.getKey(), logo.getValue());
+                }
+            } catch (Exception ignored) { /* A missing logo falls back to the colour dot. */ }
+        }
+        return logos;
     }
 
     @Override public Title match(Anime anime) throws Exception {

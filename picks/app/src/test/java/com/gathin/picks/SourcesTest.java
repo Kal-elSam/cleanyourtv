@@ -233,6 +233,29 @@ public class SourcesTest {
         @Override public Clock withZone(ZoneId zone) { return this; }
         @Override public Instant instant() { return Instant.ofEpochMilli(millis); }
     }
+    @Test public void genresComeBackInSpanishAndMergeMovieAndTv() throws Exception {
+        Transport http = (method, url, headers, body) -> (url.contains("/genre/movie/list")
+            ? "{\"genres\":[{\"id\":18,\"name\":\"Drama\"},{\"id\":878,\"name\":\"Ciencia ficción\"}]}"
+            : "{\"genres\":[{\"id\":18,\"name\":\"Drama\"},{\"id\":10765,\"name\":\"Sci-Fi & Fantasy\"}]}").getBytes(StandardCharsets.UTF_8);
+        Map<Integer, String> names = new TmdbSource(new JsonClient(http, new DiskStore(folder.getRoot(), clock)), "key").genres();
+        assertEquals("Ciencia ficción y fantasía", names.get(10765));
+        assertEquals("Drama", names.get(18));
+        assertEquals(3, names.size());
+    }
+    @Test public void providerLogosAreReadForMovieAndTvInMexico() throws Exception {
+        List<String> urls = new ArrayList<>();
+        Transport http = (method, url, headers, body) -> {
+            urls.add(url);
+            String json = url.contains("/watch/providers/movie")
+                ? "{\"results\":[{\"provider_id\":8,\"logo_path\":\"/n.jpg\"}]}"
+                : "{\"results\":[{\"provider_id\":8,\"logo_path\":\"/x.jpg\"},{\"provider_id\":337,\"logo_path\":\"/d.jpg\"}]}";
+            return json.getBytes(StandardCharsets.UTF_8);
+        };
+        Map<String, String> logos = new TmdbSource(new JsonClient(http, new DiskStore(folder.getRoot(), clock)), "key").logos();
+        assertEquals("https://image.tmdb.org/t/p/w92/n.jpg", logos.get("netflix"));
+        assertEquals("https://image.tmdb.org/t/p/w92/d.jpg", logos.get("disney"));
+        assertTrue(urls.stream().allMatch(u -> u.contains("watch_region=MX")));
+    }
     @Test public void optionalOmdbSkipsAllNetworkWithoutKey() throws Exception {
         FakeTransport http = new FakeTransport();
         JsonClient client = new JsonClient(http, new DiskStore(folder.getRoot(), clock));

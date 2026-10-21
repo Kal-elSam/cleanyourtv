@@ -76,6 +76,8 @@ public final class Repository implements AutoCloseable {
 
     public Map<Integer, String> genres() { return tmdb.genres(); }
 
+    public Map<String, String> logos() { return tmdb.logos(); }
+
     private List<Title> discover(RowSpec spec) throws Exception {
         List<List<Title>> lists = new ArrayList<>();
         Exception failure = new java.io.IOException("Fila sin consultas");

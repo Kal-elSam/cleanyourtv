@@ -18,6 +18,95 @@ public final class Filters {
     /** Minimum TMDB vote average: 0 (all), 7 or 8. */
     public int minRating = 0;
 
+    public static final int CAT_SERVICES = 0, CAT_YEAR = 1, CAT_AVAILABILITY = 2, CAT_RATING = 3, CAT_GENRES = 4;
+    public static final String[] CATEGORIES = {"Servicios", "Año", "Disponibilidad", "Nota mínima", "Géneros"};
+
+    /** Back to a fresh install's choices, in place so the screen and the rows keep sharing one object. */
+    public void reset() {
+        years.clear();
+        years.add(YEAR_CURRENT);
+        services.clear();
+        genres.clear();
+        here = true;
+        vpn = false;
+        minRating = 0;
+    }
+
+    /** An empty service set means every service, so every service tile shows as checked. */
+    public boolean serviceOn(String service) { return services.isEmpty() || services.contains(service); }
+
+    /** Toggles one service; deselecting the last one selects all again, and "all" is stored as the empty set. */
+    public void toggleService(String service) {
+        Set<String> next = new TreeSet<>(services.isEmpty() ? new TreeSet<>(Rules.SERVICES) : services);
+        if (!next.remove(service)) next.add(service);
+        services.clear();
+        if (next.size() < Rules.SERVICES.size() && !next.isEmpty()) services.addAll(next);
+    }
+
+    public boolean yearOn(int bucket) { return years.isEmpty() || years.contains(bucket); }
+
+    public void toggleYear(int bucket) {
+        Set<Integer> next = new TreeSet<>(years.isEmpty() ? new TreeSet<>(Arrays.asList(YEAR_CURRENT, YEAR_PREVIOUS, YEAR_OLDER)) : years);
+        if (!next.remove(bucket)) next.add(bucket);
+        years.clear();
+        if (next.size() < 3 && !next.isEmpty()) years.addAll(next);
+    }
+
+    /** Aquí and Con VPN: turning off the only active one turns both on rather than showing nothing. */
+    public void toggleHere() {
+        here = !here;
+        if (!here && !vpn) here = vpn = true;
+    }
+
+    public void toggleVpn() {
+        vpn = !vpn;
+        if (!vpn && !here) here = vpn = true;
+    }
+
+    public boolean genreOn(Collection<Integer> ids) { return genres.containsAll(ids); }
+
+    public void toggleGenre(Collection<Integer> ids) {
+        if (genres.containsAll(ids)) genres.removeAll(ids);
+        else genres.addAll(ids);
+    }
+
+    /** The short current-value line shown under a category on the filter screen. */
+    public String value(int category, int currentYear, Map<Integer, String> genreNames) {
+        switch (category) {
+            case CAT_SERVICES: {
+                List<String> names = new ArrayList<>();
+                for (String service : Rules.SERVICES) if (services.contains(service)) names.add(Rules.badgeName(service));
+                return names.isEmpty() ? "Todos" : shortList(names);
+            }
+            case CAT_YEAR: return yearLabels(currentYear).isEmpty() ? "Todos" : String.join(", ", yearLabels(currentYear));
+            case CAT_AVAILABILITY:
+                if (hereAllowed() && vpnAllowed()) return "Aquí y con VPN";
+                return vpnAllowed() ? "Solo con VPN" : "Solo aquí";
+            case CAT_RATING: return minRating > 0 ? minRating + "+" : "Todas";
+            default: {
+                List<String> names = new ArrayList<>();
+                for (int id : genres) {
+                    String name = genreNames.get(id);
+                    if (name != null && !names.contains(name)) names.add(name);
+                }
+                return names.isEmpty() ? "Todos" : shortList(names);
+            }
+        }
+    }
+
+    private static String shortList(List<String> names) {
+        return names.size() <= 2 ? String.join(", ", names) : names.get(0) + ", " + names.get(1) + " +" + (names.size() - 2);
+    }
+
+    private List<String> yearLabels(int currentYear) {
+        List<String> labels = new ArrayList<>();
+        if (years.isEmpty() || years.size() == 3) return labels;
+        if (years.contains(YEAR_CURRENT)) labels.add(Integer.toString(currentYear));
+        if (years.contains(YEAR_PREVIOUS)) labels.add(Integer.toString(currentYear - 1));
+        if (years.contains(YEAR_OLDER)) labels.add("Anteriores");
+        return labels;
+    }
+
     /** Nothing selected at all: every year, service, genre and rating. */
     public static Filters cleared() {
         Filters filters = new Filters();
@@ -118,6 +207,8 @@ public final class Filters {
             }
             for (int genre : ints(parts[2])) if (genre > 0) filters.genres.add(genre);
             for (String service : parts[3].split(",")) if (Rules.SERVICES.contains(service)) filters.services.add(service);
+            if (filters.services.size() == Rules.SERVICES.size()) filters.services.clear();
+            if (filters.years.size() == 3) filters.years.clear();
             filters.here = !parts[4].equals("0");
             filters.vpn = !parts[5].equals("0");
             int min = Integer.parseInt(parts[6]);

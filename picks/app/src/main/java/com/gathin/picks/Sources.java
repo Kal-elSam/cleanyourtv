@@ -13,6 +13,8 @@ public final class Sources {
         List<Title> animeFallback() throws Exception;
         /** Genre id to Spanish name, movies and series merged; empty when unavailable. */
         Map<Integer, String> genres();
+        /** Household service key to its provider logo URL in Mexico; empty when unavailable. */
+        Map<String, String> logos();
         Title match(Anime anime) throws Exception;
         /** Flatrate household offers in Mexico and the VPN countries (links are empty). */
         List<Option> watchOptions(Title title) throws Exception;
