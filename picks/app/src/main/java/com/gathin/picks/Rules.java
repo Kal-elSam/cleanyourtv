@@ -117,6 +117,19 @@ public final class Rules {
         }
     }
 
+    /**
+     * The link to hand the service's TV app. Crunchyroll's TV app only answers its own crunchyroll:// scheme,
+     * so a web series link becomes crunchyroll://series/<id>; anything else is returned unchanged.
+     */
+    public static String appLink(String service, String link) {
+        if ("crunchyroll".equals(service)) {
+            java.util.regex.Matcher m = java.util.regex.Pattern
+                .compile("^https://(?:www\\.)?crunchyroll\\.com/series/([A-Za-z0-9]+)(?:/.*)?$").matcher(link);
+            if (m.matches()) return "crunchyroll://series/" + m.group(1);
+        }
+        return link;
+    }
+
     public static String servicePackage(String service) {
         switch (service) {
             case "netflix": return "com.netflix.ninja";

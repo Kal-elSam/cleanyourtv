@@ -131,12 +131,25 @@ public final class PicksActivity extends Activity {
     private void launch(Card card) {
         if (card.choice.vpn()) Toast.makeText(this, "Conecta Windscribe a "
             + Rules.countryName(card.choice.option.country) + " primero", Toast.LENGTH_LONG).show();
-        String link = card.choice.option.link;
+        String link = Rules.appLink(card.choice.option.service, card.choice.option.link);
+        String servicePackage = Rules.servicePackage(card.choice.option.service);
         if (!link.isEmpty()) {
             try {
                 Uri uri = Uri.parse(link);
-                if ("https".equalsIgnoreCase(uri.getScheme()) && uri.getHost() != null) {
-                    Intent view = new Intent(Intent.ACTION_VIEW, uri);
+                boolean appScheme = "crunchyroll".equalsIgnoreCase(uri.getScheme());
+                if ((appScheme || "https".equalsIgnoreCase(uri.getScheme())) && uri.getHost() != null) {
+                    // TV service apps open the title only when the link is sent to their own package as a
+                    // launcher would (source=30), in a fresh task: an already running instance otherwise
+                    // receives it and stays on its home screen (checked with Netflix on a BRAVIA VH21).
+                    Intent view = new Intent(Intent.ACTION_VIEW, uri)
+                        .putExtra("source", "30")
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK
+                            | Intent.FLAG_INCLUDE_STOPPED_PACKAGES);
+                    Intent direct = new Intent(view).setPackage(servicePackage);
+                    if (direct.resolveActivity(getPackageManager()) != null) {
+                        startActivity(direct);
+                        return;
+                    }
                     if (view.resolveActivity(getPackageManager()) != null) {
                         startActivity(view);
                         return;
@@ -144,7 +157,6 @@ public final class PicksActivity extends Activity {
                 }
             } catch (ActivityNotFoundException | SecurityException ignored) { /* Fall back to the installed TV service app. */ }
         }
-        String servicePackage = Rules.servicePackage(card.choice.option.service);
         Intent fallback = getPackageManager().getLeanbackLaunchIntentForPackage(servicePackage);
         if (fallback != null) {
             try { startActivity(fallback); return; }

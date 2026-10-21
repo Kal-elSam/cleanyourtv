@@ -18,9 +18,9 @@ Branch: main (pushed to fork branch `sony-bravia-vh21`, per owner: "aqui no necs
 
 | ID | Specs | Route | Status | Evidence |
 |----|-------|-------|--------|----------|
-| T1 | S2 S3 S4 S5 S6 S7 | delegated (team-builder-codex; Writer reason: heavy independent unit, owner's Codex override) | open | |
-| T2 | S1 S8 S9 | delegated after T1 (same writer) | open | |
-| T3 | S1 S2 | inline: install on TV, verify rows and deep links per service | open | |
+| T1 | S2 S3 S4 S5 S6 S7 | delegated (team-builder-codex; Writer reason: heavy independent unit, owner's Codex override) | done | b4055df; 42 unit tests pass (parent ran them: Codex sandbox could not run Gradle) |
+| T2 | S1 S8 S9 | delegated after T1 (same writer) | done | b4055df; rows render on TV with live data, TMDB attribution shown |
+| T3 | S1 S2 | inline: install on TV, verify rows and deep links per service | in progress | Netflix/Prime/Disney+ open the title (owner confirmed) after sending the link to the service package with source=30 in a fresh task; Crunchyroll TV app only takes crunchyroll://series/<id> (adb-confirmed), mapped by Rules.appLink; 46 tests pass |
 
 ## Log
 
