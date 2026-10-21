@@ -1,0 +1,5 @@
+{"page":1,"results":[
+ {"id":301,"media_type":"movie","title":"With Art","poster_path":"/p.jpg","backdrop_path":"/back.jpg","overview":"Una sinopsis.","vote_average":7.84,"popularity":50,"release_date":"2026-03-01","genre_ids":[18,53]},
+ {"id":302,"media_type":"tv","name":"Poster Only","poster_path":"/only.jpg","backdrop_path":null,"overview":"","vote_average":0,"popularity":10,"first_air_date":"2026-01-01"},
+ {"id":303,"media_type":"tv","name":"No Art","popularity":1}
+]}

@@ -67,4 +67,25 @@ public class RulesTest {
         assertFalse(old.sameContent(newService));
         assertTrue(old.sameContent(new Card(title, old.choice, "same-rating")));
     }
+    @Test public void deepLinkComesFromTheChosenServiceAndCountryOnly() {
+        List<Option> found = Arrays.asList(new Option("mx", "netflix", "https://netflix.com/mx"),
+            new Option("us", "netflix", "https://netflix.com/us"), new Option("us", "prime", "https://prime.com/us"));
+        assertEquals("https://netflix.com/us", Rules.linkFor(found, new Option("us", "netflix", "")));
+        assertEquals("https://prime.com/us", Rules.linkFor(found, new Option("us", "prime", "")));
+        assertEquals("", Rules.linkFor(found, new Option("ca", "netflix", "")));
+        assertEquals("", Rules.linkFor(found, new Option("mx", "disney", "")));
+    }
+    @Test public void missingOrEmptyLinksFallBackToLaunchingTheApp() {
+        assertEquals("", Rules.linkFor(null, new Option("mx", "netflix", "")));
+        assertEquals("", Rules.linkFor(Collections.singletonList(new Option("mx", "netflix", "")), new Option("mx", "netflix", "")));
+    }
+    @Test public void everyHouseholdServiceHasABrandColourAndShortName() {
+        Set<Integer> colours = new HashSet<>();
+        for (String service : Rules.SERVICES) {
+            assertTrue(service, colours.add(Rules.serviceColor(service)));
+            assertFalse(service, Rules.serviceShort(service).isEmpty());
+        }
+        assertEquals(0xFFE50914, Rules.serviceColor("netflix"));
+        assertEquals(0xFFF47521, Rules.serviceColor("crunchyroll"));
+    }
 }

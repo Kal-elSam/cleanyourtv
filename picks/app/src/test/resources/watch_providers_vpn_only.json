@@ -1,0 +1,4 @@
+{"id":200,"results":{
+ "MX":{"rent":[{"provider_id":8,"provider_name":"Netflix"}]},
+ "CA":{"flatrate":[{"provider_id":119,"provider_name":"Amazon Prime Video"}]},
+ "GB":{"flatrate":[{"provider_id":8,"provider_name":"Netflix"}]}}}

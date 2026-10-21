@@ -94,46 +94,96 @@ public class SourcesTest {
         assertEquals("MAL 8.5", match.score);
         assertTrue(http.url.contains("/search/tv?query=Anime"));
     }
-    @Test public void providerDiscoveryUsesHouseholdOrAndIsolatesMovieFailure() throws Exception {
+    @Test public void listSourcesFetchThreePagesAndDropRepeatedTitles() throws Exception {
         List<String> urls = new ArrayList<>();
         Transport http = (method, url, headers, body) -> {
             urls.add(url);
-            if (url.contains("/watch/providers/movie")) throw new java.io.IOException("Offline");
-            if (url.contains("/watch/providers/tv")) return "{\"results\":[{\"provider_name\":\"Netflix\",\"provider_id\":8},{\"provider_name\":\"Amazon Prime Video\",\"provider_id\":119},{\"provider_name\":\"Mubi\",\"provider_id\":11}]}".getBytes(StandardCharsets.UTF_8);
-            return "{\"results\":[{\"id\":12,\"name\":\"Show\"}]}".getBytes(StandardCharsets.UTF_8);
+            int page = Integer.parseInt(url.replaceAll(".*[?&]page=(\\d+).*", "$1"));
+            return ("{\"results\":[{\"id\":" + page + ",\"media_type\":\"movie\",\"title\":\"P" + page
+                + "\"},{\"id\":99,\"media_type\":\"movie\",\"title\":\"Always\"}]}").getBytes(StandardCharsets.UTF_8);
         };
-        List<Title> titles = new TmdbSource(new JsonClient(http, new DiskStore(folder.getRoot(), clock)), "key").popular();
-        assertEquals(1, titles.size());
-        String url = urls.get(urls.size() - 1);
-        assertTrue(url.contains("/discover/tv?watch_region=MX"));
-        assertTrue(url.contains("with_watch_providers=8%7C119"));
-        assertTrue(url.contains("sort_by=popularity.desc"));
+        List<Title> titles = new TmdbSource(new JsonClient(http, new DiskStore(folder.getRoot(), clock)), "key").trending();
+        assertEquals(3, urls.size());
+        for (int page = 1; page <= 3; page++) assertTrue(urls.get(page - 1).contains("/trending/all/week?page=" + page));
+        assertEquals(4, titles.size());
     }
-    @Test public void asianSeriesDiscoverUsesFourLanguagesAndExcludesAnimation() throws Exception {
+    @Test public void aFailingLaterPageKeepsTheEarlierPagesButAFailingFirstPageFails() throws Exception {
+        Transport second = (method, url, headers, body) -> {
+            if (url.contains("page=2")) throw new java.io.IOException("Offline");
+            return "{\"results\":[{\"id\":5,\"media_type\":\"tv\",\"name\":\"Kept\"}]}".getBytes(StandardCharsets.UTF_8);
+        };
+        assertEquals(1, new TmdbSource(new JsonClient(second, new DiskStore(folder.newFolder(), clock)), "key").trending().size());
+        Transport dead = (method, url, headers, body) -> { throw new java.io.IOException("Offline"); };
+        try {
+            new TmdbSource(new JsonClient(dead, new DiskStore(folder.newFolder(), clock)), "key").trending();
+            fail("Expected failure");
+        } catch (java.io.IOException expected) { }
+    }
+    @Test public void householdDiscoverUnionsEveryProviderIdInMexicoWithFlatrateOnly() throws Exception {
         FakeTransport http = new FakeTransport();
         http.response = "{\"results\":[]}";
-        new TmdbSource(new JsonClient(http, new DiskStore(folder.getRoot(), clock)), "key").asianSeries();
-        assertTrue(http.url.contains("/discover/tv?"));
-        assertTrue(http.url.contains("with_original_language=ko%7Czh%7Cja%7Cth"));
-        assertTrue(http.url.contains("without_genres=16"));
+        new TmdbSource(new JsonClient(http, new DiskStore(folder.getRoot(), clock)), "key")
+            .discover(new Discover("movie").service(WatchProviders.HOUSEHOLD));
+        assertTrue(http.url.contains("/discover/movie?"));
+        assertTrue(http.url.contains("watch_region=MX"));
+        assertTrue(http.url.contains("with_watch_providers=8%7C1796%7C119"));
+        assertTrue(http.url.contains("with_watch_monetization_types=flatrate"));
         assertTrue(http.url.contains("sort_by=popularity.desc"));
         assertTrue(http.url.contains("language=es-MX"));
     }
-    @Test public void discoverRowsAddACurrentYearQueryForMoviesAndSeries() throws Exception {
+    @Test public void unknownServiceNeverDiscoversUnfiltered() {
+        try {
+            new Discover("movie").service("mubi");
+            fail("Expected rejection");
+        } catch (IllegalArgumentException expected) { }
+    }
+    @Test public void asianLanguagesDiscoverIsLiveActionWithoutProviderFilter() throws Exception {
+        FakeTransport http = new FakeTransport();
+        http.response = "{\"results\":[]}";
+        new TmdbSource(new JsonClient(http, new DiskStore(folder.getRoot(), clock)), "key")
+            .discover(new Discover("tv").languages("ko|zh|ja|th").liveAction());
+        assertTrue(http.url.contains("/discover/tv?"));
+        assertTrue(http.url.contains("with_original_language=ko%7Czh%7Cja%7Cth"));
+        assertTrue(http.url.contains("without_genres=16"));
+        assertFalse(http.url.contains("with_watch_providers"));
+    }
+    @Test public void discoverRunsACurrentYearQueryAndAPopularityQueryPerType() throws Exception {
+        List<String> urls = new ArrayList<>();
+        Transport http = (method, url, headers, body) -> { urls.add(url); return "{\"results\":[]}".getBytes(StandardCharsets.UTF_8); };
+        TmdbSource source = new TmdbSource(new JsonClient(http, new DiskStore(folder.getRoot(), clock)), "key", () -> 2031);
+        source.discover(new Discover("movie"));
+        source.discover(new Discover("tv"));
+        source.animeFallback();
+        assertEquals(1, urls.stream().filter(u -> u.contains("/discover/movie?") && u.contains("primary_release_year=2031")).count());
+        assertEquals(1, urls.stream().filter(u -> u.contains("/discover/movie?") && !u.contains("primary_release_year=")).count());
+        assertEquals(2, urls.stream().filter(u -> u.contains("/discover/tv?") && u.contains("first_air_date_year=2031")).count());
+        assertEquals(2, urls.stream().filter(u -> u.contains("/discover/tv?") && !u.contains("first_air_date_year=")).count());
+    }
+    @Test public void currentYearOnlyDiscoverSkipsThePopularityQuery() throws Exception {
+        List<String> urls = new ArrayList<>();
+        Transport http = (method, url, headers, body) -> { urls.add(url); return "{\"results\":[]}".getBytes(StandardCharsets.UTF_8); };
+        new TmdbSource(new JsonClient(http, new DiskStore(folder.getRoot(), clock)), "key", () -> 2031)
+            .discover(new Discover("movie").currentYearOnly());
+        assertEquals(1, urls.size());
+        assertTrue(urls.get(0).contains("primary_release_year=2031"));
+    }
+    @Test public void perServiceRowMergesCurrentYearFirstWithoutRepeats() throws Exception {
         List<String> urls = new ArrayList<>();
         Transport http = (method, url, headers, body) -> {
             urls.add(url);
-            if (url.contains("/watch/providers/")) return "{\"results\":[{\"provider_name\":\"Netflix\",\"provider_id\":8}]}".getBytes(StandardCharsets.UTF_8);
-            return "{\"results\":[]}".getBytes(StandardCharsets.UTF_8);
+            boolean recent = url.contains("first_air_date_year=2031");
+            boolean first = url.contains("page=1");
+            String json = !first ? "{\"results\":[]}" : recent
+                ? "{\"results\":[{\"id\":3,\"name\":\"C\"},{\"id\":2,\"name\":\"B\"}]}"
+                : "{\"results\":[{\"id\":1,\"name\":\"A\"},{\"id\":2,\"name\":\"B\"},{\"id\":5,\"name\":\"E\"}]}";
+            return json.getBytes(StandardCharsets.UTF_8);
         };
-        TmdbSource source = new TmdbSource(new JsonClient(http, new DiskStore(folder.getRoot(), clock)), "key", () -> 2031);
-        source.popular();
-        source.asianSeries();
-        source.animeFallback();
-        assertTrue(urls.stream().anyMatch(u -> u.contains("/discover/movie?") && u.contains("primary_release_year=2031")
-            && u.contains("with_watch_providers=8")));
-        assertEquals(3, urls.stream().filter(u -> u.contains("/discover/tv?") && u.contains("first_air_date_year=2031")).count());
-        assertEquals(3, urls.stream().filter(u -> u.contains("/discover/tv?") && !u.contains("first_air_date_year=")).count());
+        List<Title> titles = new TmdbSource(new JsonClient(http, new DiskStore(folder.getRoot(), clock)), "key", () -> 2031)
+            .discover(new Discover("tv").service("netflix"));
+        List<Integer> ids = new ArrayList<>();
+        for (Title title : titles) ids.add(title.id);
+        assertEquals(Arrays.asList(3, 2, 1, 5), ids);
+        assertTrue(urls.stream().allMatch(u -> u.contains("with_watch_providers=8%7C1796") && u.contains("watch_region=MX")));
     }
     @Test public void currentYearResultsLeadAndRepeatsAreDroppedAndOneFailingQueryKeepsTheOther() throws Exception {
         Title a = new Title(1, "tv", "A", "", "", 1), b = new Title(2, "tv", "B", "", "", 1), c = new Title(3, "tv", "C", "", "", 1);
@@ -144,24 +194,44 @@ public class SourcesTest {
             if (url.contains("first_air_date_year=")) throw new java.io.IOException("Offline");
             return "{\"results\":[{\"id\":7,\"name\":\"Kept\"}]}".getBytes(StandardCharsets.UTF_8);
         };
-        List<Title> kept = new TmdbSource(new JsonClient(http, new DiskStore(folder.getRoot(), clock)), "key").asianSeries();
+        List<Title> kept = new TmdbSource(new JsonClient(http, new DiskStore(folder.getRoot(), clock)), "key")
+            .discover(new Discover("tv").languages("ko"));
         assertEquals(1, kept.size());
     }
-    @Test public void emptyProviderResolutionNeverDiscoversUnfiltered() throws Exception {
+    @Test public void watchOptionsReadTmdbProvidersAcrossCountriesAndCacheSevenDays() throws Exception {
+        MutableClock now = new MutableClock();
         FakeTransport http = new FakeTransport();
-        http.response = "{\"results\":[]}";
-        assertTrue(new TmdbSource(new JsonClient(http, new DiskStore(folder.getRoot(), clock)), "key").popular().isEmpty());
-        assertEquals(2, http.calls);
-        assertFalse(http.url.contains("/discover/"));
-    }
-    @Test public void tmdbFallbackRequiresMxHouseholdProviderAndHasNoInventedDeepLink() throws Exception {
-        FakeTransport http = new FakeTransport();
-        http.response = "{\"results\":{\"US\":{\"flatrate\":[{\"provider_name\":\"Netflix\"}]},\"MX\":{\"flatrate\":[{\"provider_name\":\"Mubi\"},{\"provider_name\":\"Amazon Prime Video\"}]}}}";
-        List<Option> options = new TmdbSource(new JsonClient(http, new DiskStore(folder.getRoot(), clock)), "key").homeOptions(TITLE);
-        assertEquals(1, options.size());
-        assertEquals("prime", options.get(0).service);
+        http.response = "{\"results\":{\"MX\":{\"flatrate\":[{\"provider_id\":119,\"provider_name\":\"Amazon Prime Video\"}]},"
+            + "\"US\":{\"flatrate\":[{\"provider_id\":8,\"provider_name\":\"Netflix\"}],\"rent\":[{\"provider_id\":337,\"provider_name\":\"Disney Plus\"}]}}}";
+        TmdbSource source = new TmdbSource(new JsonClient(http, new DiskStore(folder.getRoot(), now)), "key");
+        List<Option> options = source.watchOptions(TITLE);
+        assertTrue(http.url.contains("/3/tv/12/watch/providers?"));
+        assertEquals(2, options.size());
         assertEquals("mx", options.get(0).country);
+        assertEquals("prime", options.get(0).service);
         assertEquals("", options.get(0).link);
+        now.millis = 6L * 24 * 3600 * 1000;
+        source.watchOptions(TITLE);
+        assertEquals(1, http.calls);
+        now.millis = 8L * 24 * 3600 * 1000;
+        source.watchOptions(TITLE);
+        assertEquals(2, http.calls);
+    }
+    @Test public void externalIdsAreCachedForFourteenDays() throws Exception {
+        MutableClock now = new MutableClock();
+        FakeTransport http = new FakeTransport();
+        http.response = "{\"imdb_id\":\"tt1\"}";
+        TmdbSource source = new TmdbSource(new JsonClient(http, new DiskStore(folder.getRoot(), now)), "key");
+        assertEquals("tt1", source.imdb(TITLE));
+        now.millis = 13L * 24 * 3600 * 1000;
+        source.imdb(TITLE);
+        assertEquals(1, http.calls);
+    }
+    private static final class MutableClock extends Clock {
+        long millis;
+        @Override public ZoneId getZone() { return ZoneOffset.UTC; }
+        @Override public Clock withZone(ZoneId zone) { return this; }
+        @Override public Instant instant() { return Instant.ofEpochMilli(millis); }
     }
     @Test public void optionalOmdbSkipsAllNetworkWithoutKey() throws Exception {
         FakeTransport http = new FakeTransport();

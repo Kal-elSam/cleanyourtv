@@ -14,6 +14,11 @@ public final class Models {
         /** Release year from TMDB, 0 when unknown. */
         public final int year;
         public final List<Integer> genres;
+        /** TMDB vote average (0 when unrated); drives the minimum-rating filter. */
+        public final double rating;
+        /** TMDB backdrop path such as "/abc.jpg", empty when the title has none. */
+        public final String backdropPath;
+        public final String overview;
 
         public Title(int id, String type, String name, String poster, String score, double popularity) {
             this(id, type, name, poster, score, popularity, 0, Collections.emptyList());
@@ -21,6 +26,14 @@ public final class Models {
 
         public Title(int id, String type, String name, String poster, String score, double popularity,
                      int year, List<Integer> genres) {
+            this(id, type, name, poster, score, popularity, year, genres, 0, "", "");
+        }
+
+        public Title(int id, String type, String name, String poster, String score, double popularity,
+                     int year, List<Integer> genres, double rating, String backdropPath, String overview) {
+            this.rating = rating;
+            this.backdropPath = backdropPath;
+            this.overview = overview;
             this.year = year;
             this.genres = Collections.unmodifiableList(new ArrayList<>(genres));
             this.id = id;
@@ -32,6 +45,14 @@ public final class Models {
         }
 
         public String key() { return type + "/" + id; }
+
+        public static final String IMAGE_BASE = "https://image.tmdb.org/t/p/";
+
+        /** Full-bleed hero backdrop (1280 px wide), empty when TMDB has no backdrop. */
+        public String heroUrl() { return backdropPath.isEmpty() ? "" : IMAGE_BASE + "w1280" + backdropPath; }
+
+        /** Landscape card art: a 780 px backdrop, else the poster, else nothing. */
+        public String cardArt() { return backdropPath.isEmpty() ? poster : IMAGE_BASE + "w780" + backdropPath; }
 
         /** TMDB files anime under animation (16); an animated movie is still a movie. */
         public boolean isAnime() { return type.equals("tv") && genres.contains(16); }

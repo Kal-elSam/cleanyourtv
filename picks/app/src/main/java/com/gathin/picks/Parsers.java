@@ -38,9 +38,9 @@ public final class Parsers {
             List<Integer> genres = new ArrayList<>();
             JSONArray ids = array(item, "genre_ids");
             for (int j = 0; j < ids.length(); j++) genres.add(ids.optInt(j));
-            titles.add(new Title(id, type, name, poster.isEmpty() ? "" : "https://image.tmdb.org/t/p/w342" + poster,
+            titles.add(new Title(id, type, name, poster.isEmpty() ? "" : Title.IMAGE_BASE + "w342" + poster,
                 score > 0 ? String.format(Locale.ROOT, "TMDB %.1f", score) : "", item.optDouble("popularity", 0),
-                year, genres));
+                year, genres, Math.max(0, score), text(item, "backdrop_path"), text(item, "overview")));
         }
         return titles;
     }
@@ -134,7 +134,7 @@ public final class Parsers {
         JSONObject item = new JSONObject(json);
         List<String> ratings = new ArrayList<>();
         String imdb = text(item, "imdbRating");
-        if (!imdb.isEmpty() && !imdb.equals("N/A")) ratings.add("IMDb ★ " + imdb);
+        if (!imdb.isEmpty() && !imdb.equals("N/A")) ratings.add("★ IMDb " + imdb);
         JSONArray entries = array(item, "Ratings");
         for (int i = 0; i < entries.length(); i++) {
             JSONObject rating = entries.optJSONObject(i);
@@ -143,8 +143,6 @@ public final class Parsers {
                 if (!value.isEmpty() && !value.equals("N/A")) ratings.add("RT " + value);
             }
         }
-        String metacritic = text(item, "Metascore");
-        if (!metacritic.isEmpty() && !metacritic.equals("N/A")) ratings.add("Metacritic " + metacritic);
         return String.join(" · ", ratings);
     }
 }

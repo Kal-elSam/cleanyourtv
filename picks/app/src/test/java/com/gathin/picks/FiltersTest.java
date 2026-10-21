@@ -8,11 +8,12 @@ import com.gathin.picks.Models.*;
 public class FiltersTest {
     private static final int NOW = 2026;
 
-    private static Card card(int id, String type, int year, int genre, Option... options) {
-        Title title = new Title(id, type, "T" + id, "", "", 1, year, Collections.singletonList(genre));
+    private static Card card(int id, int year, int genre, double rating, Option... options) {
+        Title title = new Title(id, "tv", "T" + id, "", "", 1, year, Collections.singletonList(genre), rating, "", "");
         List<Option> all = Arrays.asList(options);
         return new Card(title, Rules.choose(all), "", all);
     }
+    private static Card card(int id, int year, int genre, Option... options) { return card(id, year, genre, 5, options); }
     private static Option mx(String service) { return new Option("mx", service, ""); }
     private static Option us(String service) { return new Option("us", service, ""); }
     private static List<Integer> ids(List<Card> cards) {
@@ -21,55 +22,127 @@ public class FiltersTest {
         return ids;
     }
 
-    @Test public void defaultYearIsCurrentAndKeepsOnlyThisYearWithUnknownYearHidden() {
-        List<Card> cards = Arrays.asList(card(1, "tv", 2026, 18, mx("netflix")), card(2, "tv", 2025, 18, mx("netflix")),
-            card(3, "tv", 0, 18, mx("netflix")));
-        assertEquals(Arrays.asList(1), ids(new Filters().apply(cards, NOW)));
-    }
-    @Test public void lastTwoYearsKeepsCurrentAndPreviousYear() {
-        List<Card> cards = Arrays.asList(card(1, "tv", 2026, 18, mx("netflix")), card(2, "tv", 2025, 18, mx("netflix")),
-            card(3, "tv", 2024, 18, mx("netflix")));
+    @Test public void defaultsAreCurrentYearOnlyWithBothAvailabilitiesOn() {
         Filters filters = new Filters();
-        filters.year = Filters.YEAR_LAST2;
+        assertEquals(new TreeSet<>(Collections.singleton(Filters.YEAR_CURRENT)), filters.years);
+        assertTrue(filters.here);
+        assertTrue(filters.vpn);
+        assertEquals(0, filters.minRating);
+        List<Card> cards = Arrays.asList(card(1, 2026, 18, mx("netflix")), card(2, 2025, 18, mx("netflix")),
+            card(3, 0, 18, mx("netflix")));
+        assertEquals(Arrays.asList(1), ids(filters.apply(cards, NOW)));
+    }
+    @Test public void yearsAreMultiSelectAndOlderIncludesUnknownYear() {
+        List<Card> cards = Arrays.asList(card(1, 2026, 18, mx("netflix")), card(2, 2025, 18, mx("netflix")),
+            card(3, 2024, 18, mx("netflix")), card(4, 0, 18, mx("netflix")));
+        Filters filters = new Filters();
+        filters.years.clear();
+        filters.years.add(Filters.YEAR_CURRENT);
+        filters.years.add(Filters.YEAR_PREVIOUS);
         assertEquals(Arrays.asList(1, 2), ids(filters.apply(cards, NOW)));
+        filters.years.clear();
+        filters.years.add(Filters.YEAR_OLDER);
+        assertEquals(Arrays.asList(3, 4), ids(filters.apply(cards, NOW)));
+        filters.years.clear();
+        assertEquals(Arrays.asList(1, 2, 3, 4), ids(filters.apply(cards, NOW)));
     }
-    @Test public void allYearsKeepsUnknownYearAndRanksCurrentYearFirstStably() {
-        List<Card> cards = Arrays.asList(card(1, "tv", 2020, 18, mx("netflix")), card(2, "tv", 2026, 18, mx("netflix")),
-            card(3, "tv", 0, 18, mx("netflix")), card(4, "tv", 2026, 18, mx("netflix")));
-        Filters filters = new Filters();
-        filters.year = Filters.YEAR_ALL;
+    @Test public void currentYearTitlesRankFirstAndOthersKeepSourceOrder() {
+        List<Card> cards = Arrays.asList(card(1, 2020, 18, mx("netflix")), card(2, 2026, 18, mx("netflix")),
+            card(3, 0, 18, mx("netflix")), card(4, 2026, 18, mx("netflix")));
+        Filters filters = Filters.cleared();
         assertEquals(Arrays.asList(2, 4, 1, 3), ids(filters.apply(cards, NOW)));
     }
-    @Test public void typeFilterSeparatesMoviesSeriesAndAnime() {
-        List<Card> cards = Arrays.asList(card(1, "movie", 2026, 18, mx("netflix")), card(2, "tv", 2026, 18, mx("netflix")),
-            card(3, "tv", 2026, 16, mx("netflix")), card(4, "movie", 2026, 16, mx("netflix")));
-        Filters filters = new Filters();
-        filters.type = Filters.TYPE_MOVIES;
-        assertEquals(Arrays.asList(1, 4), ids(filters.apply(cards, NOW)));
-        filters.type = Filters.TYPE_SERIES;
-        assertEquals(Arrays.asList(2), ids(filters.apply(cards, NOW)));
-        filters.type = Filters.TYPE_ANIME;
-        assertEquals(Arrays.asList(3), ids(filters.apply(cards, NOW)));
-    }
-    @Test public void serviceFilterKeepsTitlesOnSelectedServicesAndRechoosesTheService() {
-        List<Card> cards = Arrays.asList(card(1, "tv", 2026, 18, mx("netflix"), mx("disney")), card(2, "tv", 2026, 18, mx("prime")));
+    @Test public void servicesAreMultiSelectAndRechooseTheService() {
+        List<Card> cards = Arrays.asList(card(1, 2026, 18, mx("netflix"), mx("disney")), card(2, 2026, 18, mx("prime")),
+            card(3, 2026, 18, mx("hbo")));
         Filters filters = new Filters();
         filters.services.add("disney");
+        filters.services.add("hbo");
         List<Card> result = filters.apply(cards, NOW);
-        assertEquals(Arrays.asList(1), ids(result));
+        assertEquals(Arrays.asList(1, 3), ids(result));
         assertEquals("disney", result.get(0).choice.option.service);
     }
-    @Test public void onlyHereExcludesVpnOnlyTitles() {
-        List<Card> cards = Arrays.asList(card(1, "tv", 2026, 18, us("netflix")), card(2, "tv", 2026, 18, mx("netflix"), us("disney")));
+    @Test public void availabilityHereAndVpnToggleIndependently() {
+        List<Card> cards = Arrays.asList(card(1, 2026, 18, us("netflix")), card(2, 2026, 18, mx("netflix"), us("disney")));
         Filters filters = new Filters();
         assertEquals(Arrays.asList(1, 2), ids(filters.apply(cards, NOW)));
-        filters.includeVpn = false;
+        filters.vpn = false;
         assertEquals(Arrays.asList(2), ids(filters.apply(cards, NOW)));
+        filters.vpn = true;
+        filters.here = false;
+        List<Card> vpnOnly = filters.apply(cards, NOW);
+        assertEquals(Arrays.asList(1, 2), ids(vpnOnly));
+        assertEquals("us", vpnOnly.get(1).choice.option.country);
     }
-    @Test public void genreFilterKeepsOnlyTitlesWithThatGenre() {
-        List<Card> cards = Arrays.asList(card(1, "tv", 2026, 18, mx("netflix")), card(2, "tv", 2026, 35, mx("netflix")));
+    @Test public void bothAvailabilitiesOffBehavesAsBothOn() {
         Filters filters = new Filters();
-        filters.genre = 35;
-        assertEquals(Arrays.asList(2), ids(filters.apply(cards, NOW)));
+        filters.here = false;
+        filters.vpn = false;
+        assertEquals(Arrays.asList(1, 2), ids(filters.apply(Arrays.asList(card(1, 2026, 18, us("netflix")),
+            card(2, 2026, 18, mx("netflix"))), NOW)));
+    }
+    @Test public void genresAreMultiSelectAndMatchAnyOfThem() {
+        List<Card> cards = Arrays.asList(card(1, 2026, 18, mx("netflix")), card(2, 2026, 35, mx("netflix")),
+            card(3, 2026, 80, mx("netflix")));
+        Filters filters = new Filters();
+        filters.genres.add(35);
+        filters.genres.add(80);
+        assertEquals(Arrays.asList(2, 3), ids(filters.apply(cards, NOW)));
+    }
+    @Test public void minimumRatingKeepsTitlesAtOrAboveTheThreshold() {
+        List<Card> cards = Arrays.asList(card(1, 2026, 18, 6.9, mx("netflix")), card(2, 2026, 18, 7.0, mx("netflix")),
+            card(3, 2026, 18, 8.4, mx("netflix")));
+        Filters filters = new Filters();
+        filters.minRating = 7;
+        assertEquals(Arrays.asList(2, 3), ids(filters.apply(cards, NOW)));
+        filters.minRating = 8;
+        assertEquals(Arrays.asList(3), ids(filters.apply(cards, NOW)));
+    }
+    @Test public void summaryListsYearServicesGenresAndRating() {
+        Filters filters = new Filters();
+        filters.services.add("netflix");
+        filters.services.add("disney");
+        filters.genres.add(18);
+        filters.minRating = 7;
+        Map<Integer, String> names = Collections.singletonMap(18, "Drama");
+        assertEquals("2026 · Netflix, Disney+ · Drama · 7+", filters.summary(NOW, names));
+    }
+    @Test public void summaryCoversYearsAvailabilityAndEmptyState() {
+        Filters filters = new Filters();
+        filters.years.add(Filters.YEAR_PREVIOUS);
+        filters.vpn = false;
+        assertEquals("2026, 2025 · Solo aquí", filters.summary(NOW, Collections.emptyMap()));
+        filters.years.clear();
+        filters.years.add(Filters.YEAR_OLDER);
+        filters.vpn = true;
+        filters.here = false;
+        assertEquals("Anteriores · Solo con VPN", filters.summary(NOW, Collections.emptyMap()));
+        assertEquals("Sin filtros", Filters.cleared().summary(NOW, Collections.emptyMap()));
+    }
+    @Test public void encodingRoundTripsEveryField() {
+        Filters filters = new Filters();
+        filters.years.add(Filters.YEAR_OLDER);
+        filters.services.add("hbo");
+        filters.services.add("apple");
+        filters.genres.add(16);
+        filters.genres.add(35);
+        filters.here = false;
+        filters.minRating = 8;
+        Filters decoded = Filters.decode(filters.encode());
+        assertEquals(filters.years, decoded.years);
+        assertEquals(filters.services, decoded.services);
+        assertEquals(filters.genres, decoded.genres);
+        assertFalse(decoded.here);
+        assertTrue(decoded.vpn);
+        assertEquals(8, decoded.minRating);
+    }
+    @Test public void legacyOrDamagedStoredFiltersResetToDefaults() {
+        for (String stored : new String[]{null, "", "1;0;1;0;netflix", "v2|x|y", "v2|9|0|a|1|1|3", "garbage"}) {
+            Filters decoded = Filters.decode(stored);
+            assertEquals(stored, new TreeSet<>(Collections.singleton(Filters.YEAR_CURRENT)), decoded.years);
+            assertTrue(stored, decoded.services.isEmpty());
+            assertTrue(stored, decoded.here && decoded.vpn);
+            assertEquals(stored, 0, decoded.minRating);
+        }
     }
 }

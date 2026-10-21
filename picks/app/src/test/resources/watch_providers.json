@@ -1,0 +1,9 @@
+{"id":100,"results":{
+ "MX":{"link":"https://www.themoviedb.org/tv/100/watch?locale=MX",
+  "flatrate":[{"provider_id":1796,"provider_name":"Netflix Standard with Ads"},{"provider_id":11,"provider_name":"MUBI"}],
+  "rent":[{"provider_id":350,"provider_name":"Apple TV"}],
+  "buy":[{"provider_id":119,"provider_name":"Amazon Prime Video"}],
+  "ads":[{"provider_id":283,"provider_name":"Crunchyroll"}]},
+ "US":{"flatrate":[{"provider_id":337,"provider_name":"Disney Plus"},{"provider_id":1899,"provider_name":"Max"}]},
+ "JP":{"flatrate":[{"provider_id":283,"provider_name":"Crunchyroll"}]},
+ "FR":{"flatrate":[{"provider_id":8,"provider_name":"Netflix"}]}}}

@@ -62,7 +62,29 @@ public class ParsersTest {
         assertEquals("AniList 90%", item.score);
     }
     @Test public void optionalOmdbReadsImdbAndRottenTomatoes() throws Exception {
-        assertEquals("IMDb ★ 8.2 · RT 93%", Parsers.omdb("{\"imdbRating\":\"8.2\",\"Ratings\":[{\"Source\":\"Rotten Tomatoes\",\"Value\":\"93%\"}]}"));
+        assertEquals("★ IMDb 8.2 · RT 93%", Parsers.omdb("{\"imdbRating\":\"8.2\",\"Ratings\":[{\"Source\":\"Rotten Tomatoes\",\"Value\":\"93%\"}]}"));
         assertEquals("", Parsers.omdb("{\"Response\":\"False\",\"imdbRating\":\"N/A\"}"));
+    }
+    @Test public void omdbIgnoresMetacriticAndMissingRatings() throws Exception {
+        assertEquals("★ IMDb 7.1", Parsers.omdb("{\"imdbRating\":\"7.1\",\"Metascore\":\"70\",\"Ratings\":[]}"));
+    }
+    @Test public void backdropPathBecomesTheWideHeroUrlAndAMidSizeCardArt() throws Exception {
+        List<Title> titles = Parsers.tmdb(fixture("tmdb_backdrop"), "");
+        assertEquals(3, titles.size());
+        Title art = titles.get(0);
+        assertEquals("https://image.tmdb.org/t/p/w1280/back.jpg", art.heroUrl());
+        assertEquals("https://image.tmdb.org/t/p/w780/back.jpg", art.cardArt());
+        assertEquals("Una sinopsis.", art.overview);
+        assertEquals(7.84, art.rating, 0.001);
+        assertEquals(2026, art.year);
+        assertEquals(Arrays.asList(18, 53), art.genres);
+    }
+    @Test public void missingBackdropFallsBackToThePosterForCardsAndToNothingForTheHero() throws Exception {
+        List<Title> titles = Parsers.tmdb(fixture("tmdb_backdrop"), "");
+        assertEquals("", titles.get(1).heroUrl());
+        assertEquals("https://image.tmdb.org/t/p/w342/only.jpg", titles.get(1).cardArt());
+        assertEquals("", titles.get(2).heroUrl());
+        assertEquals("", titles.get(2).cardArt());
+        assertEquals("", titles.get(2).overview);
     }
 }

@@ -8,17 +8,19 @@ public final class Sources {
     private Sources() {}
     public interface Tmdb {
         List<Title> trending() throws Exception;
-        List<Title> popular() throws Exception;
+        /** Several pages of one discover query, current-year titles first, without repeats. */
+        List<Title> discover(Discover discover) throws Exception;
         List<Title> animeFallback() throws Exception;
-        List<Title> asianSeries() throws Exception;
         /** Genre id to Spanish name, movies and series merged; empty when unavailable. */
         Map<Integer, String> genres();
         Title match(Anime anime) throws Exception;
-        List<Option> homeOptions(Title title) throws Exception;
+        /** Flatrate household offers in Mexico and the VPN countries (links are empty). */
+        List<Option> watchOptions(Title title) throws Exception;
         String imdb(Title title) throws Exception;
     }
+    /** Streaming Availability: only asked for when the user picks a title, to get the deep link. */
     public interface Availability {
-        // null means not yet looked up (missing key, exhausted budget, or a failed source).
+        // null means not looked up (missing key, exhausted budget, or a failed source).
         List<Option> lookup(Title title) throws Exception;
     }
     public interface Ratings { String lookup(Title title) throws Exception; }

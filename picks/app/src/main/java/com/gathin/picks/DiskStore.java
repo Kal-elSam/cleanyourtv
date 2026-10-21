@@ -9,6 +9,7 @@ import java.util.Properties;
 
 public final class DiskStore {
     public static final long SIX_HOURS = 6L * 60 * 60 * 1000;
+    public static final long SEVEN_DAYS = 7L * 24 * 60 * 60 * 1000;
     public static final long FOURTEEN_DAYS = 14L * 24 * 60 * 60 * 1000;
     private final File root;
     private final Clock clock;

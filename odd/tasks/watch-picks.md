@@ -19,6 +19,9 @@ Branch: main (pushed to fork branch `sony-bravia-vh21`, per owner: "aqui no necs
 - **S12 — Korean / Asian series.** User: "tambien necsitamos un apartado de seres coreanas y/o asiaticas". New row "Series coreanas y asiáticas": TMDB TV discover with original language ko, zh, ja, th (excluding animation, genre 16), same availability filter as S2.
 - **S13 — Recomendados is the hub (option A).** User: "esta app sera base central de todo asi que es impoorante que sea com oque lo pincipal que este aclncaro" and chose "A": the Recomendados tile is always the first dock tile in the launcher, regardless of sort_by_usage.
 
+- **S14 — Full UI redesign.** User: "hay que mejjorar 100% el ui de la aplicacin por que es demasiaso gnerica y mala, los filtros son demasiasdo rudimentarios tambien" and approved the proposed design ("sí, avanza con ese diseño"): hero area with the focused title's backdrop, title, year, genres, ratings, short synopsis, "Ver en <servicio>" and availability badge, smooth backdrop crossfade and ambient glow like the launcher; top tabs Inicio · Películas · Series · Anime · Asiáticas; side filter panel with all options visible (service chips with logos, Año 2026 / 2025 / Anteriores, multi-select genres, Disponibilidad Aquí / Con VPN, nota mínima 7+ / 8+), a summary line and "Limpiar"; larger landscape cards with service logo and VPN marker, focus scale like the launcher tiles; skeleton loading.
+- **S15 — Many more titles, every service.** User: "tambien veo demasiadas pocas peliculas, tampoco esta coenctados lso demas servicios que si tenemos". Availability for showing a title comes from TMDB watch providers (all countries, no quota); Streaming Availability is used only on click to get the deep link (cached). Several TMDB pages per source, and per-service discover so Max, Paramount+ and Apple TV+ are represented.
+
 ## Tasks
 
 | ID | Specs | Route | Status | Evidence |
@@ -30,6 +33,8 @@ Branch: main (pushed to fork branch `sony-bravia-vh21`, per owner: "aqui no necs
 | T4 | S10 S11 S12 | delegated (team-builder; Writer reason: parallel units with disjoint surfaces, T5 inline) | done | 57 tests pass (parent re-ran); TV: filter bar works, Asian row shows 2026 titles (Netflix/Prime). Year-merge tests written after code (no observed RED) |
 | T5 | S13 | inline (launcher pinned_app) | done | UsageOrder.pinFirst RED→GREEN, launcher suite green; screenshot: Recomendados first in dock |
 
+| T6 | S14 S15 | delegated (team-builder; Writer reason: context backstop, large UI unit) | done (pending owner check on TV) | 104 tests pass (parent re-ran); installed, hero + tabs + landscape cards render with live data |
+
 ## Log
 
 - L1 (2026-10-21) User: "queiro saber si es posible, agregar como recomedencaciones de o un top de peliculas y series, es decir un aprtado especial donde podamos ver esto y escoger para poder ver, hay varias pais gratis donde dan recoemdnaciones, pero no como anuncios diorectamtne me explico?"
@@ -40,3 +45,7 @@ Branch: main (pushed to fork branch `sony-bravia-vh21`, per owner: "aqui no necs
 - L6 Evidence 2026-10-21: TMDB key OK (trending/all/week). Streaming Availability key OK; MX services: netflix, prime, disney, hbo, apple, paramount, mubi, curiosity, plutotv, tubi, crunchyroll, zee5. OMDb key OK. AniList returns 403 "temporarily disabled due to severe stability issues". Jikan API times out (docs site up). Kitsu trending OK (~0.5 s).
 - L7 User: "ahce falta agregar filtros, me gusta mas la idea de tener la copiones dispnibles, tmbien ver princpalmente lo actual, es decir lo del ano en curso / tambien eta app sera base central de todo asi que es impoorante que sea com oque lo pincipal que este aclncaro"
 - L8 User: "tambien necsitamos un apartado de seres coreanas y/o asiaticas / elijo A"
+
+- L9 User: "hay que mejjorar 100% el ui de la aplicacin por que es demasiaso gnerica y mala, los filtros son demasiasdo rudimentarios tambien"
+- L10 User: "sí, avanza con ese diseño, tambien veo demasiadas pocas peliculas, tampoco esta coenctados lso demas servicios que si tenemos"
+- L11 Analysis: rows used one TMDB page; Streaming Availability 30/day cap gated which titles appear. TMDB MX provider ids: Netflix 8, Prime 119, Disney 337, HBO Max 1899, Paramount Plus 531, Apple TV 350, Crunchyroll 283.

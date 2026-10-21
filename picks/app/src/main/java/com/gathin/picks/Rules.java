@@ -130,6 +130,46 @@ public final class Rules {
         return link;
     }
 
+    /**
+     * The deep link Streaming Availability found for exactly the chosen service and country, or "" so the caller
+     * launches the service app instead.
+     */
+    public static String linkFor(List<Option> found, Option chosen) {
+        if (found == null) return "";
+        for (Option option : found) {
+            if (option.country.equals(chosen.country) && option.service.equals(chosen.service) && !option.link.isEmpty()) {
+                return option.link;
+            }
+        }
+        return "";
+    }
+
+    /** Brand colour (ARGB) used for glows, badges and chip dots. */
+    public static int serviceColor(String service) {
+        switch (service) {
+            case "prime": return 0xFF00A8E1;
+            case "disney": return 0xFF0E9FBF;
+            case "hbo": return 0xFF7B3FE4;
+            case "apple": return 0xFF9AA0A6;
+            case "paramount": return 0xFF0064FF;
+            case "crunchyroll": return 0xFFF47521;
+            default: return 0xFFE50914;
+        }
+    }
+
+    /** One to three characters standing in for a service logo on small badges. */
+    public static String serviceShort(String service) {
+        switch (service) {
+            case "prime": return "P";
+            case "disney": return "D+";
+            case "hbo": return "M";
+            case "apple": return "tv+";
+            case "paramount": return "P+";
+            case "crunchyroll": return "CR";
+            default: return "N";
+        }
+    }
+
     public static String servicePackage(String service) {
         switch (service) {
             case "netflix": return "com.netflix.ninja";
