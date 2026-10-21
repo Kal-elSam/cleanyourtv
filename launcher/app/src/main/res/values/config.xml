@@ -154,6 +154,10 @@
          Needs usage access, which build-and-install grants; while on, a manual reorder does not apply. -->
     <bool name="sort_by_usage">true</bool>
 
+    <!-- One app always shown as the first tile, ahead of sort_by_usage and dock_apps (the household hub).
+         Empty: no pinned tile. -->
+    <string name="pinned_app" translatable="false">com.gathin.picks</string>
+
     <!-- Grid rows left visible under the dock on the home screen. 0 = dock sits at the very bottom. Tiles shrink if
          the dock, its title and this many rows would not otherwise fit the screen height. -->
     <integer name="rows_below_dock">0</integer>

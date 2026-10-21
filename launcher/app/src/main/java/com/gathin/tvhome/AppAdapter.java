@@ -184,6 +184,8 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     private final boolean fillDock;
     /** Most used apps first, dock included (config.xml sort_by_usage); ranks from the last reload. */
     private final boolean sortByUsage;
+    /** Always the first tile (config.xml pinned_app); empty for none. */
+    private final String pinnedApp;
     private Map<String, Integer> usageRanks = Collections.emptyMap();
     /** Dock apps found at the last reload, and the empty slots after them. */
     private int docked, emptySlots;
@@ -210,6 +212,7 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         this.favourites = cfg.dockApps;
         this.fillDock = cfg.fillDock;
         this.sortByUsage = cfg.sortByUsage;
+        this.pinnedApp = cfg.pinnedApp;
         this.hidden = new HashSet<>(cfg.hiddenApps);
         this.animations = cfg.animations;
         this.advancedEffects = cfg.animations && cfg.advancedEffects;
@@ -284,6 +287,9 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         // Usage order is skipped while reordering, so the owner moves tiles from the order they see saved.
         usageRanks = sortByUsage && !reordering ? UsageOrder.ranks(UsageOrder.load(ctx)) : Collections.emptyMap();
         Collections.sort(fresh, (a, b) -> {
+            // pinned_app leads the dock no matter how much the other apps are used.
+            int pin = UsageOrder.pinFirst(pinnedApp, a.pkg, b.pkg);
+            if (pin != 0) return pin;
             // Most used first when sort_by_usage is on; unused apps follow by the rules below.
             int used = UsageOrder.compare(usageRanks, a.pkg, b.pkg);
             if (used != 0) return used;

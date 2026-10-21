@@ -46,4 +46,14 @@ public class UsageOrderTest {
         assertTrue(UsageOrder.compare(r, "max", "netflix") > 0);
         assertEquals(0, UsageOrder.compare(r, "max", "mercadoplay"));
     }
+
+    @Test public void pinnedAppAlwaysSortsFirst() {
+        assertTrue(UsageOrder.pinFirst("com.gathin.picks", "com.gathin.picks", "netflix") < 0);
+        assertTrue(UsageOrder.pinFirst("com.gathin.picks", "netflix", "com.gathin.picks") > 0);
+    }
+
+    @Test public void noPinLeavesTheOrderToTheNextRule() {
+        assertEquals(0, UsageOrder.pinFirst("", "netflix", "disney"));
+        assertEquals(0, UsageOrder.pinFirst("com.gathin.picks", "netflix", "disney"));
+    }
 }

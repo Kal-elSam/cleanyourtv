@@ -59,6 +59,14 @@ final class UsageOrder {
         return r;
     }
 
+    /** Sort step for config.xml pinned_app: that package first, ahead of usage and every other rule. */
+    static int pinFirst(String pinned, String pkgA, String pkgB) {
+        if (pinned.isEmpty() || pkgA.equals(pkgB)) return 0;
+        if (pinned.equals(pkgA)) return -1;
+        if (pinned.equals(pkgB)) return 1;
+        return 0;
+    }
+
     /** Sort step for two packages: ranked ones first, most used first, then 0 to fall through. */
     static int compare(Map<String, Integer> ranks, String pkgA, String pkgB) {
         return Order.compare(ranks, pkgA, pkgB);

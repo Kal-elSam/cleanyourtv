@@ -14,6 +14,11 @@ Branch: main (pushed to fork branch `sony-bravia-vh21`, per owner: "aqui no necs
 - **S8 — Launcher integration.** The app declares a module card per `docs/specs/card.md` so it appears as a tile in the CleanYourTV launcher, plus a normal LEANBACK_LAUNCHER entry.
 - **S9 — Attribution.** TMDB logo + "This product uses the TMDB API but is not endorsed or certified by TMDB." on the screen.
 
+- **S10 — Filters.** User: "ahce falta agregar filtros, me gusta mas la idea de tener la copiones dispnibles". A filter bar above the rows: Tipo (Todo / Películas / Series / Anime), Servicio (toggle each household service), Disponibilidad (Solo aquí / Incluir VPN), Año (2026 default / Últimos 2 años / Todos), Género. Filters apply to every row; the choice is remembered on the device.
+- **S11 — Current year first.** User: "tmbien ver princpalmente lo actual, es decir lo del ano en curso". Default year filter is the current calendar year; within each row, current-year titles rank first.
+- **S12 — Korean / Asian series.** User: "tambien necsitamos un apartado de seres coreanas y/o asiaticas". New row "Series coreanas y asiáticas": TMDB TV discover with original language ko, zh, ja, th (excluding animation, genre 16), same availability filter as S2.
+- **S13 — Recomendados is the hub (option A).** User: "esta app sera base central de todo asi que es impoorante que sea com oque lo pincipal que este aclncaro" and chose "A": the Recomendados tile is always the first dock tile in the launcher, regardless of sort_by_usage.
+
 ## Tasks
 
 | ID | Specs | Route | Status | Evidence |
@@ -21,6 +26,9 @@ Branch: main (pushed to fork branch `sony-bravia-vh21`, per owner: "aqui no necs
 | T1 | S2 S3 S4 S5 S6 S7 | delegated (team-builder-codex; Writer reason: heavy independent unit, owner's Codex override) | done | b4055df; 42 unit tests pass (parent ran them: Codex sandbox could not run Gradle) |
 | T2 | S1 S8 S9 | delegated after T1 (same writer) | done | b4055df; rows render on TV with live data, TMDB attribution shown |
 | T3 | S1 S2 | inline: install on TV, verify rows and deep links per service | in progress | Netflix/Prime/Disney+ open the title (owner confirmed) after sending the link to the service package with source=30 in a fresh task; Crunchyroll TV app only takes crunchyroll://series/<id> (adb-confirmed), mapped by Rules.appLink; owner confirmed Crunchyroll opens from the app; 46 tests pass. Max, Paramount+, Apple TV+ and the anime row not yet exercised |
+
+| T4 | S10 S11 S12 | delegated (team-builder; Writer reason: parallel units with disjoint surfaces, T5 inline) | open | |
+| T5 | S13 | inline (launcher pinned_app) | done | UsageOrder.pinFirst RED→GREEN, launcher suite green; screenshot: Recomendados first in dock |
 
 ## Log
 
@@ -30,3 +38,5 @@ Branch: main (pushed to fork branch `sony-bravia-vh21`, per owner: "aqui no necs
 - L4 User: "Top 10 Netflix México: no me gusta, por que solo de netflix?"
 - L5 User: "sí, avanza con la construcción"
 - L6 Evidence 2026-10-21: TMDB key OK (trending/all/week). Streaming Availability key OK; MX services: netflix, prime, disney, hbo, apple, paramount, mubi, curiosity, plutotv, tubi, crunchyroll, zee5. OMDb key OK. AniList returns 403 "temporarily disabled due to severe stability issues". Jikan API times out (docs site up). Kitsu trending OK (~0.5 s).
+- L7 User: "ahce falta agregar filtros, me gusta mas la idea de tener la copiones dispnibles, tmbien ver princpalmente lo actual, es decir lo del ano en curso / tambien eta app sera base central de todo asi que es impoorante que sea com oque lo pincipal que este aclncaro"
+- L8 User: "tambien necsitamos un apartado de seres coreanas y/o asiaticas / elijo A"
