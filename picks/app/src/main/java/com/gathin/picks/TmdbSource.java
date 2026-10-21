@@ -10,7 +10,38 @@ public final class TmdbSource implements Sources.Tmdb {
     private final JsonClient client;
     private final String key;
 
-    public TmdbSource(JsonClient client, String key) { this.client = client; this.key = key; }
+    private final java.util.function.IntSupplier currentYear;
+
+    public TmdbSource(JsonClient client, String key) { this(client, key, () -> java.time.LocalDate.now().getYear()); }
+
+    public TmdbSource(JsonClient client, String key, java.util.function.IntSupplier currentYear) {
+        this.client = client;
+        this.key = key;
+        this.currentYear = currentYear;
+    }
+
+    /**
+     * Popularity-sorted discover returns mostly older titles, so a second query restricted to the current
+     * year runs too; its results lead. Each query is cached and fails on its own.
+     */
+    private List<Title> discover(String type, String query) throws Exception {
+        String yearParam = type.equals("movie") ? "primary_release_year=" : "first_air_date_year=";
+        List<Title> recent = Collections.emptyList(), popular = Collections.emptyList();
+        Exception failure = null;
+        try { recent = Parsers.tmdb(get("/discover/" + type + "?" + query + "&" + yearParam + currentYear.getAsInt()), type); }
+        catch (Exception e) { failure = e; }
+        try { popular = Parsers.tmdb(get("/discover/" + type + "?" + query), type); }
+        catch (Exception e) { if (failure != null) throw e; failure = e; }
+        return mergeRecentFirst(recent, popular);
+    }
+
+    /** Current-year results first, then the rest, without repeating a TMDB title. */
+    static List<Title> mergeRecentFirst(List<Title> recent, List<Title> popular) {
+        Map<String, Title> merged = new LinkedHashMap<>();
+        for (Title title : recent) merged.putIfAbsent(title.key(), title);
+        for (Title title : popular) merged.putIfAbsent(title.key(), title);
+        return new ArrayList<>(merged.values());
+    }
 
     public static String encode(String value) {
         try { return URLEncoder.encode(value, "UTF-8"); }
@@ -48,18 +79,35 @@ public final class TmdbSource implements Sources.Tmdb {
             try {
                 String ids = providers(type);
                 // Never run unfiltered discover if provider resolution returned no household IDs.
-                if (!ids.isEmpty()) result.addAll(Parsers.tmdb(get("/discover/" + type
-                    + "?watch_region=MX&with_watch_providers=" + encode(ids) + "&sort_by=popularity.desc"), type));
+                if (!ids.isEmpty()) result.addAll(discover(type,
+                    "watch_region=MX&with_watch_providers=" + encode(ids) + "&sort_by=popularity.desc"));
                 successful++;
             } catch (Exception ignored) { /* Movie and TV discovery fail independently. */ }
         }
         if (successful == 0) throw new IOException("No se pudo consultar la popularidad");
-        result.sort(Comparator.comparingDouble((Title title) -> title.popularity).reversed());
+        int year = currentYear.getAsInt();
+        // Current-year titles lead; popularity orders each group (the sort is stable).
+        result.sort(Comparator.comparing((Title title) -> title.year != year)
+            .thenComparing(Comparator.comparingDouble((Title title) -> title.popularity).reversed()));
         return result;
     }
 
     @Override public List<Title> animeFallback() throws Exception {
-        return Parsers.tmdb(get("/discover/tv?with_genres=16&with_original_language=ja&sort_by=popularity.desc"), "tv");
+        return discover("tv", "with_genres=16&with_original_language=ja&sort_by=popularity.desc");
+    }
+
+    @Override public List<Title> asianSeries() throws Exception {
+        return discover("tv", "with_original_language=" + encode("ko|zh|ja|th")
+            + "&without_genres=16&sort_by=popularity.desc");
+    }
+
+    @Override public Map<Integer, String> genres() {
+        Map<Integer, String> names = new HashMap<>();
+        for (String type : Arrays.asList("movie", "tv")) {
+            try { names.putAll(Parsers.genres(get("/genre/" + type + "/list"))); }
+            catch (Exception ignored) { /* Genre names are cosmetic; the filter falls back to the id. */ }
+        }
+        return names;
     }
 
     @Override public Title match(Anime anime) throws Exception {
@@ -84,7 +132,7 @@ public final class TmdbSource implements Sources.Tmdb {
                 if (!parsed.isEmpty()) {
                     Title match = parsed.get(0);
                     return new Title(match.id, "tv", match.name, match.poster.isEmpty() ? anime.poster : match.poster,
-                        anime.score.isEmpty() ? match.score : anime.score, match.popularity);
+                        anime.score.isEmpty() ? match.score : anime.score, match.popularity, match.year, match.genres);
                 }
             }
         }

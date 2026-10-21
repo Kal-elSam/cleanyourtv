@@ -30,10 +30,28 @@ public final class Parsers {
             if (id <= 0 || name.isEmpty()) continue;
             String poster = text(item, "poster_path");
             double score = item.optDouble("vote_average", 0);
+            String date = text(item, type.equals("movie") ? "release_date" : "first_air_date");
+            int year = 0;
+            if (date.length() >= 4) {
+                try { year = Integer.parseInt(date.substring(0, 4)); } catch (NumberFormatException ignored) { }
+            }
+            List<Integer> genres = new ArrayList<>();
+            JSONArray ids = array(item, "genre_ids");
+            for (int j = 0; j < ids.length(); j++) genres.add(ids.optInt(j));
             titles.add(new Title(id, type, name, poster.isEmpty() ? "" : "https://image.tmdb.org/t/p/w342" + poster,
-                score > 0 ? String.format(Locale.ROOT, "TMDB %.1f", score) : "", item.optDouble("popularity", 0)));
+                score > 0 ? String.format(Locale.ROOT, "TMDB %.1f", score) : "", item.optDouble("popularity", 0),
+                year, genres));
         }
         return titles;
+    }
+    public static Map<Integer, String> genres(String json) throws JSONException {
+        JSONArray items = new JSONObject(json).getJSONArray("genres");
+        Map<Integer, String> result = new LinkedHashMap<>();
+        for (int i = 0; i < items.length(); i++) {
+            JSONObject item = items.optJSONObject(i);
+            if (item != null && item.optInt("id", 0) > 0 && !text(item, "name").isEmpty()) result.put(item.optInt("id"), text(item, "name"));
+        }
+        return result;
     }
     public static List<Option> availability(String json) throws JSONException {
         JSONObject countries = new JSONObject(json).getJSONObject("streamingOptions");

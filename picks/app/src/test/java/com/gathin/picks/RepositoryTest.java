@@ -19,6 +19,8 @@ public class RepositoryTest {
         public Title match(Anime anime) { return TITLE; }
         public List<Option> homeOptions(Title title) { return Collections.singletonList(new Option("mx", "prime", "")); }
         public String imdb(Title title) { return "tt1"; }
+        public List<Title> asianSeries() { return Collections.singletonList(TITLE); }
+        public Map<Integer, String> genres() { return Collections.emptyMap(); }
     }
     @Test public void missingOrExhaustedLookupUsesOnlyTmdbMxFallback() throws Exception {
         FakeTmdb tmdb = new FakeTmdb();

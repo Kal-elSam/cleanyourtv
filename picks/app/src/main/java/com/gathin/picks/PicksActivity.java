@@ -12,17 +12,28 @@ import android.widget.*;
 import androidx.recyclerview.widget.*;
 import java.io.File;
 import java.time.Clock;
+import java.time.LocalDate;
 import java.util.*;
 import java.util.concurrent.*;
 import com.gathin.picks.Models.*;
 
 public final class PicksActivity extends Activity {
-    private static final String[] HEADINGS = {"Tendencias globales", "Lo más popular en tus servicios", "Anime en tendencia"};
-    private final ExecutorService rows = Executors.newFixedThreadPool(3);
-    private final CardsAdapter[] adapters = new CardsAdapter[3];
-    private final TextView[] states = new TextView[3];
-    private final boolean[] loading = new boolean[3];
-    private final long[] retryAt = new long[3];
+    private static final String[] HEADINGS = {"Tendencias globales", "Lo más popular en tus servicios", "Anime en tendencia",
+        "Series coreanas y asiáticas"};
+    private static final int ROWS = HEADINGS.length;
+    private static final String[] TYPES = {"Todo", "Películas", "Series", "Anime"};
+    private static final String[] YEARS = {"", "Últimos 2 años", "Todos"};
+    private final ExecutorService rows = Executors.newFixedThreadPool(ROWS);
+    private final CardsAdapter[] adapters = new CardsAdapter[ROWS];
+    private final TextView[] states = new TextView[ROWS];
+    private final boolean[] loading = new boolean[ROWS];
+    private final long[] retryAt = new long[ROWS];
+    // Unfiltered cards and the row's own status text; filters are applied on top without any new request.
+    private final List<List<Card>> fetched = new ArrayList<>();
+    private final String[] messages = new String[ROWS];
+    private final TextView[] chips = new TextView[5];
+    private Filters filters;
+    private volatile Map<Integer, String> genreNames = Collections.emptyMap();
     private HttpTransport transport;
     private BitmapLoader bitmaps;
     private Repository repository;
@@ -40,7 +51,13 @@ public final class PicksActivity extends Activity {
         repository = new Repository(tmdb, new AvailabilitySource(transport, availabilityStore, BuildConfig.STREAMING_AVAILABILITY_KEY),
             new OmdbSource(client, tmdb, BuildConfig.OMDB_KEY), AnimeSources.create(client));
         bitmaps = new BitmapLoader(new File(getCacheDir(), "posters"), transport);
+        filters = Filters.decode(getSharedPreferences("filters", MODE_PRIVATE).getString("value", null));
+        for (int i = 0; i < ROWS; i++) { fetched.add(new ArrayList<>()); messages[i] = "Cargando…"; }
         buildScreen();
+        rows.execute(() -> {
+            Map<Integer, String> names = repository.genres();
+            runOnUiThread(() -> { genreNames = names; updateChips(); });
+        });
     }
 
     private int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
@@ -60,6 +77,7 @@ public final class PicksActivity extends Activity {
         TextView heading = text("Recomendados", 26, Color.WHITE);
         heading.setTypeface(null, Typeface.BOLD);
         root.addView(heading);
+        root.addView(buildFilterBar());
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
         scroll.setFocusable(false);
@@ -67,7 +85,7 @@ public final class PicksActivity extends Activity {
         content.setOrientation(LinearLayout.VERTICAL);
         scroll.addView(content);
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < ROWS; i++) {
             TextView title = text(HEADINGS[i], 20, Color.WHITE);
             title.setPadding(0, dp(14), 0, dp(6));
             content.addView(title);
@@ -95,37 +113,131 @@ public final class PicksActivity extends Activity {
         long now = System.currentTimeMillis();
         boolean expired = now >= client.nextRefreshAt();
         if (expired) client.resetRefreshWindow();
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < ROWS; i++) {
             if (!loading[i] && (expired || now >= retryAt[i])) refresh(i);
         }
     }
 
     private void refresh(int index) {
         if (BuildConfig.TMDB_KEY.isEmpty()) {
-            states[index].setText("Falta la clave de TMDB. Configura secrets.properties y vuelve a compilar.");
+            messages[index] = "Falta la clave de TMDB. Configura secrets.properties y vuelve a compilar.";
+            render(index);
             retryAt[index] = System.currentTimeMillis() + 60000;
             return;
         }
         loading[index] = true;
-        states[index].setText("Cargando…");
-        states[index].setVisibility(View.VISIBLE);
+        messages[index] = "Cargando…";
+        render(index);
         // Keep old cards visible during refresh; replace them as filtered results arrive.
         rows.execute(() -> {
             Repository.Row result = repository.load(index, cards -> runOnUiThread(() -> {
                 if (!destroyed) {
-                    adapters[index].replace(cards);
-                    states[index].setVisibility(View.GONE);
+                    fetched.set(index, cards);
+                    messages[index] = "";
+                    render(index);
                 }
             }));
             runOnUiThread(() -> {
                 if (destroyed) return;
                 loading[index] = false;
                 retryAt[index] = System.currentTimeMillis() + (result.failed || result.cards.isEmpty() ? 60000 : DiskStore.SIX_HOURS);
-                adapters[index].replace(result.cards);
-                states[index].setText(result.message);
-                states[index].setVisibility(result.message.isEmpty() ? View.GONE : View.VISIBLE);
+                fetched.set(index, new ArrayList<>(result.cards));
+                messages[index] = result.message;
+                render(index);
             });
         });
+    }
+
+    private void render(int index) {
+        List<Card> shown = filters.apply(fetched.get(index), LocalDate.now().getYear());
+        adapters[index].replace(shown);
+        String message = messages[index];
+        if (shown.isEmpty() && !fetched.get(index).isEmpty()) message = "Nada con estos filtros";
+        states[index].setText(message);
+        states[index].setVisibility(message.isEmpty() ? View.GONE : View.VISIBLE);
+    }
+
+    private void filtersChanged() {
+        getSharedPreferences("filters", MODE_PRIVATE).edit().putString("value", filters.encode()).apply();
+        updateChips();
+        for (int i = 0; i < ROWS; i++) render(i);
+    }
+
+    private LinearLayout buildFilterBar() {
+        LinearLayout bar = new LinearLayout(this);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setPadding(0, dp(8), 0, dp(4));
+        for (int i = 0; i < chips.length; i++) {
+            final int which = i;
+            TextView chip = text("", 14, Color.WHITE);
+            chip.setPadding(dp(14), dp(8), dp(14), dp(8));
+            chip.setFocusable(true);
+            chip.setClickable(true);
+            chip.setBackground(cardBackground(false));
+            chip.setOnFocusChangeListener((view, focused) -> view.setBackground(cardBackground(focused)));
+            chip.setOnClickListener(view -> chipPressed(which));
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-2, -2);
+            params.setMargins(0, 0, dp(10), 0);
+            bar.addView(chip, params);
+            chips[i] = chip;
+        }
+        updateChips();
+        return bar;
+    }
+
+    private void updateChips() {
+        int year = LocalDate.now().getYear();
+        chips[0].setText("Tipo: " + TYPES[filters.type]);
+        chips[1].setText(filters.services.isEmpty() ? "Servicio: Todos" : "Servicio: " + filters.services.size() + " de " + Rules.SERVICES.size());
+        chips[2].setText(filters.includeVpn ? "Incluir VPN" : "Solo aquí");
+        chips[3].setText("Año: " + (filters.year == Filters.YEAR_CURRENT ? Integer.toString(year) : YEARS[filters.year]));
+        chips[4].setText("Género: " + (filters.genre == 0 ? "Todos" : genreName(filters.genre)));
+    }
+
+    private String genreName(int id) {
+        String name = genreNames.get(id);
+        return name == null ? Integer.toString(id) : name;
+    }
+
+    private void chipPressed(int which) {
+        switch (which) {
+            case 0: filters.type = (filters.type + 1) % TYPES.length; break;
+            case 1: pickServices(); return;
+            case 2: filters.includeVpn = !filters.includeVpn; break;
+            case 3: filters.year = (filters.year + 1) % YEARS.length; break;
+            default: filters.genre = nextGenre(); break;
+        }
+        filtersChanged();
+    }
+
+    /** Cycles Todos, then every genre present in the loaded cards, ordered by name. */
+    private int nextGenre() {
+        Map<String, Integer> present = new TreeMap<>();
+        for (List<Card> row : fetched) for (Card card : row) for (int id : card.title.genres) present.put(genreName(id), id);
+        List<Integer> order = new ArrayList<>();
+        order.add(0);
+        order.addAll(present.values());
+        int at = order.indexOf(filters.genre);
+        return order.get((at + 1) % order.size());
+    }
+
+    private void pickServices() {
+        String[] names = new String[Rules.SERVICES.size()];
+        boolean[] checked = new boolean[names.length];
+        for (int i = 0; i < names.length; i++) {
+            names[i] = Rules.serviceName(Rules.SERVICES.get(i));
+            checked[i] = filters.services.contains(Rules.SERVICES.get(i));
+        }
+        new android.app.AlertDialog.Builder(this)
+            .setTitle("Servicio")
+            .setMultiChoiceItems(names, checked, (dialog, which, on) -> checked[which] = on)
+            .setPositiveButton("Aceptar", (dialog, which) -> {
+                filters.services.clear();
+                for (int i = 0; i < checked.length; i++) if (checked[i]) filters.services.add(Rules.SERVICES.get(i));
+                filtersChanged();
+            })
+            .setNegativeButton("Cancelar", null)
+            .show();
     }
 
     private void launch(Card card) {

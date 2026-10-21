@@ -109,6 +109,44 @@ public class SourcesTest {
         assertTrue(url.contains("with_watch_providers=8%7C119"));
         assertTrue(url.contains("sort_by=popularity.desc"));
     }
+    @Test public void asianSeriesDiscoverUsesFourLanguagesAndExcludesAnimation() throws Exception {
+        FakeTransport http = new FakeTransport();
+        http.response = "{\"results\":[]}";
+        new TmdbSource(new JsonClient(http, new DiskStore(folder.getRoot(), clock)), "key").asianSeries();
+        assertTrue(http.url.contains("/discover/tv?"));
+        assertTrue(http.url.contains("with_original_language=ko%7Czh%7Cja%7Cth"));
+        assertTrue(http.url.contains("without_genres=16"));
+        assertTrue(http.url.contains("sort_by=popularity.desc"));
+        assertTrue(http.url.contains("language=es-MX"));
+    }
+    @Test public void discoverRowsAddACurrentYearQueryForMoviesAndSeries() throws Exception {
+        List<String> urls = new ArrayList<>();
+        Transport http = (method, url, headers, body) -> {
+            urls.add(url);
+            if (url.contains("/watch/providers/")) return "{\"results\":[{\"provider_name\":\"Netflix\",\"provider_id\":8}]}".getBytes(StandardCharsets.UTF_8);
+            return "{\"results\":[]}".getBytes(StandardCharsets.UTF_8);
+        };
+        TmdbSource source = new TmdbSource(new JsonClient(http, new DiskStore(folder.getRoot(), clock)), "key", () -> 2031);
+        source.popular();
+        source.asianSeries();
+        source.animeFallback();
+        assertTrue(urls.stream().anyMatch(u -> u.contains("/discover/movie?") && u.contains("primary_release_year=2031")
+            && u.contains("with_watch_providers=8")));
+        assertEquals(3, urls.stream().filter(u -> u.contains("/discover/tv?") && u.contains("first_air_date_year=2031")).count());
+        assertEquals(3, urls.stream().filter(u -> u.contains("/discover/tv?") && !u.contains("first_air_date_year=")).count());
+    }
+    @Test public void currentYearResultsLeadAndRepeatsAreDroppedAndOneFailingQueryKeepsTheOther() throws Exception {
+        Title a = new Title(1, "tv", "A", "", "", 1), b = new Title(2, "tv", "B", "", "", 1), c = new Title(3, "tv", "C", "", "", 1);
+        List<Title> merged = TmdbSource.mergeRecentFirst(Arrays.asList(c, b), Arrays.asList(a, b));
+        assertEquals(Arrays.asList(3, 2, 1), Arrays.asList(merged.get(0).id, merged.get(1).id, merged.get(2).id));
+        assertEquals(3, merged.size());
+        Transport http = (method, url, headers, body) -> {
+            if (url.contains("first_air_date_year=")) throw new java.io.IOException("Offline");
+            return "{\"results\":[{\"id\":7,\"name\":\"Kept\"}]}".getBytes(StandardCharsets.UTF_8);
+        };
+        List<Title> kept = new TmdbSource(new JsonClient(http, new DiskStore(folder.getRoot(), clock)), "key").asianSeries();
+        assertEquals(1, kept.size());
+    }
     @Test public void emptyProviderResolutionNeverDiscoversUnfiltered() throws Exception {
         FakeTransport http = new FakeTransport();
         http.response = "{\"results\":[]}";

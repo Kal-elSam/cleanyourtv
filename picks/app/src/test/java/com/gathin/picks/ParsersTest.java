@@ -26,6 +26,13 @@ public class ParsersTest {
         assertEquals(1, titles.size());
         assertEquals("tv/9", titles.get(0).key());
     }
+    @Test public void discoverParsesReleaseYearAndGenresFromFixture() throws Exception {
+        List<Title> titles = Parsers.tmdb(fixture("tmdb_asian"), "tv");
+        assertEquals(2, titles.size());
+        assertEquals(2025, titles.get(0).year);
+        assertEquals(Arrays.asList(18, 10749), titles.get(0).genres);
+        assertEquals(0, titles.get(1).year);
+    }
     @Test public void streamingOptionsUsesCountryMapServiceAndLink() throws Exception {
         List<Option> options = Parsers.availability(fixture("availability"));
         assertEquals(3, options.size());

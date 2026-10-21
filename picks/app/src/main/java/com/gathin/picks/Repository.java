@@ -59,6 +59,8 @@ public final class Repository implements AutoCloseable {
         return titles.isEmpty() ? new Candidates(tmdb.animeFallback(), true) : new Candidates(titles, false);
     }
 
+    public Map<Integer, String> genres() { return tmdb.genres(); }
+
     public Row load(int index, Progress progress) {
         List<Card> cards = new ArrayList<>();
         try {
@@ -67,6 +69,7 @@ public final class Repository implements AutoCloseable {
                 case 0: candidates = new Candidates(tmdb.trending(), false); break;
                 case 1: candidates = new Candidates(tmdb.popular(), false); break;
                 case 2: candidates = anime(); break;
+                case 3: candidates = new Candidates(tmdb.asianSeries(), false); break;
                 default: throw new IllegalArgumentException("Unknown row");
             }
             Set<String> seen = new HashSet<>();
@@ -97,13 +100,13 @@ public final class Repository implements AutoCloseable {
             }
             Choice choice = Rules.choose(options);
             if (choice == null) continue;
-            cards.add(new Card(title, choice, title.score));
+            cards.add(new Card(title, choice, title.score, options));
             progress.update(new ArrayList<>(cards));
             try {
                 String extra = ratings.lookup(title);
                 if (!extra.isEmpty()) {
                     String line = extra + (title.score.isEmpty() ? "" : " · " + title.score);
-                    cards.set(cards.size() - 1, new Card(title, choice, line));
+                    cards.set(cards.size() - 1, new Card(title, choice, line, options));
                     progress.update(new ArrayList<>(cards));
                 }
             } catch (Exception ignored) { /* Ratings are optional; title stays visible. */ }

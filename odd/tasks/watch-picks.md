@@ -27,7 +27,7 @@ Branch: main (pushed to fork branch `sony-bravia-vh21`, per owner: "aqui no necs
 | T2 | S1 S8 S9 | delegated after T1 (same writer) | done | b4055df; rows render on TV with live data, TMDB attribution shown |
 | T3 | S1 S2 | inline: install on TV, verify rows and deep links per service | in progress | Netflix/Prime/Disney+ open the title (owner confirmed) after sending the link to the service package with source=30 in a fresh task; Crunchyroll TV app only takes crunchyroll://series/<id> (adb-confirmed), mapped by Rules.appLink; owner confirmed Crunchyroll opens from the app; 46 tests pass. Max, Paramount+, Apple TV+ and the anime row not yet exercised |
 
-| T4 | S10 S11 S12 | delegated (team-builder; Writer reason: parallel units with disjoint surfaces, T5 inline) | open | |
+| T4 | S10 S11 S12 | delegated (team-builder; Writer reason: parallel units with disjoint surfaces, T5 inline) | done | 57 tests pass (parent re-ran); TV: filter bar works, Asian row shows 2026 titles (Netflix/Prime). Year-merge tests written after code (no observed RED) |
 | T5 | S13 | inline (launcher pinned_app) | done | UsageOrder.pinFirst RED→GREEN, launcher suite green; screenshot: Recomendados first in dock |
 
 ## Log
