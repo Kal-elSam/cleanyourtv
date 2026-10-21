@@ -1,0 +1,32 @@
+# Watch Picks — trending movies, series and anime the household can actually watch
+Objective: a separate Android TV app (`picks/`) with recommendation rows, shown as a module card in the CleanYourTV launcher.
+Branch: main (pushed to fork branch `sony-bravia-vh21`, per owner: "aqui no necsitamos rama"). Delivery: exception-ok (personal fork). Test runner: `cd picks && JAVA_HOME=/opt/homebrew/opt/openjdk@17 ./gradlew testDebugUnitTest assembleRelease`.
+
+## Specs
+
+- **S1 — Recommendations, not ads.** User: "agregar como recomedencaciones de o un top de peliculas y series, es decir un aprtado especial donde podamos ver esto y escoger para poder ver, hay varias pais gratis donde dan recoemdnaciones, pero no como anuncios diorectamtne". A dedicated screen with rows of titles; picking one opens it in the streaming app.
+- **S2 — Global, but watchable.** User: "no solo de mexico, si no en general, pero qque si tengamos acceso en mexico o por la vpn". Titles come from global trends; a title is shown only if it is on one of the household services in Mexico ("Disponible aquí") or in a VPN country ("Vía VPN: <country>"). Household services (Streaming Availability ids): netflix, prime, disney, hbo, apple, paramount, crunchyroll. Mercado Play is not covered by any source and is out of scope. ASSUMPTION: VPN countries default to us, ca, gb, es, jp, configurable in one constant/config.
+- **S3 — Combine sources.** User: "entre mas ociones tengamos para combinar seria mejor". TMDB (trending + metadata + posters), Streaming Availability (per-country availability + deep links), OMDb (IMDb/RT/Metacritic ratings).
+- **S4 — Anime.** User: "y para anime?" and pointed to AniList (https://docs.anilist.co/guide/introduction) and Jikan (https://docs.api.jikan.moe/). Anime row merges Jikan (top airing), Kitsu (trending), AniList (trending), TMDB (Japanese animation) as fallback. Any source failing or timing out is skipped; the row is never empty while TMDB answers.
+- **S5 — No single-service row.** User on "Top 10 Netflix México": "no me gusta, por que solo de netflix?". Rows: "Tendencias globales", "Lo más popular en tus servicios" (TMDB discover across all household providers), "Anime en tendencia".
+- **S6 — Keys never committed.** Keys are read at build time from repo-root `secrets.properties` (git-excluded) into BuildConfig. A build without the file must still compile (empty keys → rows show a "missing key" state, no crash).
+- **S7 — Quota and resilience.** Streaming Availability free plan is 1,000 requests/month (hard cap): cache each title's availability for 14 days and cap fresh lookups at 30/day. All source responses cached on disk ~6 h; network timeouts ≤10 s per call; one source failing never blocks the others.
+- **S8 — Launcher integration.** The app declares a module card per `docs/specs/card.md` so it appears as a tile in the CleanYourTV launcher, plus a normal LEANBACK_LAUNCHER entry.
+- **S9 — Attribution.** TMDB logo + "This product uses the TMDB API but is not endorsed or certified by TMDB." on the screen.
+
+## Tasks
+
+| ID | Specs | Route | Status | Evidence |
+|----|-------|-------|--------|----------|
+| T1 | S2 S3 S4 S5 S6 S7 | delegated (team-builder-codex; Writer reason: heavy independent unit, owner's Codex override) | open | |
+| T2 | S1 S8 S9 | delegated after T1 (same writer) | open | |
+| T3 | S1 S2 | inline: install on TV, verify rows and deep links per service | open | |
+
+## Log
+
+- L1 (2026-10-21) User: "queiro saber si es posible, agregar como recomedencaciones de o un top de peliculas y series, es decir un aprtado especial donde podamos ver esto y escoger para poder ver, hay varias pais gratis donde dan recoemdnaciones, pero no como anuncios diorectamtne me explico?"
+- L2 User: "pero no solo de mexico, si no en general, pero qque si tengamos acceso en mexico o por la vpn, investiga si hay mas opciones aparte de tmdb entre mas ociones tengamos para combinar seria mejor"
+- L3 User: "y para anime?" → AniList docs link; later Jikan docs link.
+- L4 User: "Top 10 Netflix México: no me gusta, por que solo de netflix?"
+- L5 User: "sí, avanza con la construcción"
+- L6 Evidence 2026-10-21: TMDB key OK (trending/all/week). Streaming Availability key OK; MX services: netflix, prime, disney, hbo, apple, paramount, mubi, curiosity, plutotv, tubi, crunchyroll, zee5. OMDb key OK. AniList returns 403 "temporarily disabled due to severe stability issues". Jikan API times out (docs site up). Kitsu trending OK (~0.5 s).

@@ -1,0 +1,47 @@
+plugins {
+    id 'com.android.application'
+}
+
+def secrets = new Properties()
+def secretsFile = rootProject.file('../secrets.properties')
+if (secretsFile.isFile()) {
+    secretsFile.withInputStream { secrets.load(it) }
+}
+def quoted = { String key ->
+    '"' + secrets.getProperty(key, '').replace('\\', '\\\\').replace('"', '\\"').replace('\n', '').replace('\r', '') + '"'
+}
+
+android {
+    namespace 'com.gathin.picks'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'com.gathin.picks'
+        minSdk 26
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+        buildConfigField 'String', 'TMDB_KEY', quoted('TMDB_TOKEN')
+        buildConfigField 'String', 'STREAMING_AVAILABILITY_KEY', quoted('STREAMING_AVAILABILITY_KEY')
+        buildConfigField 'String', 'OMDB_KEY', quoted('OMDB_KEY')
+    }
+    buildFeatures { buildConfig true }
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            signingConfig signingConfigs.debug
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'androidx.recyclerview:recyclerview:1.3.2'
+    testImplementation 'junit:junit:4.13.2'
+    // Real JSON implementation for BuildConfig-free JVM parser tests.
+    testImplementation 'org.json:json:20240303'
+}
