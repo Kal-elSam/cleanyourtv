@@ -22,11 +22,13 @@ public class FiltersTest {
         return ids;
     }
 
-    @Test public void defaultsAreCurrentYearOnlyWithBothAvailabilitiesOn() {
+    @Test public void defaultsAreCurrentYearOnlyAndOnlyWhatPlaysHereWithoutVpn() {
         Filters filters = new Filters();
+        assertFalse(filters.vpn);
+        assertEquals(Arrays.asList(1), ids(filters.apply(Arrays.asList(card(1, 2026, 18, mx("netflix")),
+            card(2, 2026, 18, us("netflix"))), NOW)));
         assertEquals(new TreeSet<>(Collections.singleton(Filters.YEAR_CURRENT)), filters.years);
         assertTrue(filters.here);
-        assertTrue(filters.vpn);
         assertEquals(0, filters.minRating);
         List<Card> cards = Arrays.asList(card(1, 2026, 18, mx("netflix")), card(2, 2025, 18, mx("netflix")),
             card(3, 0, 18, mx("netflix")));
@@ -65,15 +67,29 @@ public class FiltersTest {
     @Test public void availabilityHereAndVpnToggleIndependently() {
         List<Card> cards = Arrays.asList(card(1, 2026, 18, us("netflix")), card(2, 2026, 18, mx("netflix"), us("disney")));
         Filters filters = new Filters();
-        assertEquals(Arrays.asList(1, 2), ids(filters.apply(cards, NOW)));
-        filters.vpn = false;
         assertEquals(Arrays.asList(2), ids(filters.apply(cards, NOW)));
         filters.vpn = true;
+        assertEquals(Arrays.asList(1, 2), ids(filters.apply(cards, NOW)));
         filters.here = false;
         List<Card> vpnOnly = filters.apply(cards, NOW);
         assertEquals(Arrays.asList(1, 2), ids(vpnOnly));
         assertEquals("us", vpnOnly.get(1).choice.option.country);
     }
+    @Test public void previousVersionSavedFiltersWithVpnOnResetToTheNewDefaults() {
+        Filters decoded = Filters.decode("v2|0,1|18||1|1|7");
+        assertEquals(new TreeSet<>(Collections.singleton(Filters.YEAR_CURRENT)), decoded.years);
+        assertFalse(decoded.vpn);
+        assertEquals(0, decoded.minRating);
+    }
+    @Test public void onlyUntouchedDefaultsCountAsDefault() {
+        assertTrue(new Filters().isDefault());
+        assertTrue(Filters.decode(new Filters().encode()).isDefault());
+        Filters changed = new Filters();
+        changed.minRating = 7;
+        assertFalse(changed.isDefault());
+        assertFalse(Filters.cleared().isDefault());
+    }
+    @Test public void clearedKeepsVpnOff() { assertFalse(Filters.cleared().vpn); }
     @Test public void bothAvailabilitiesOffBehavesAsBothOn() {
         Filters filters = new Filters();
         filters.here = false;
@@ -110,8 +126,9 @@ public class FiltersTest {
     @Test public void summaryCoversYearsAvailabilityAndEmptyState() {
         Filters filters = new Filters();
         filters.years.add(Filters.YEAR_PREVIOUS);
-        filters.vpn = false;
-        assertEquals("2026, 2025 · Solo aquí", filters.summary(NOW, Collections.emptyMap()));
+        assertEquals("2026, 2025", filters.summary(NOW, Collections.emptyMap()));
+        filters.vpn = true;
+        assertEquals("2026, 2025 · Aquí y con VPN", filters.summary(NOW, Collections.emptyMap()));
         filters.years.clear();
         filters.years.add(Filters.YEAR_OLDER);
         filters.vpn = true;
@@ -127,6 +144,7 @@ public class FiltersTest {
         filters.genres.add(16);
         filters.genres.add(35);
         filters.here = false;
+        filters.vpn = true;
         filters.minRating = 8;
         Filters decoded = Filters.decode(filters.encode());
         assertEquals(filters.years, decoded.years);
@@ -137,11 +155,11 @@ public class FiltersTest {
         assertEquals(8, decoded.minRating);
     }
     @Test public void legacyOrDamagedStoredFiltersResetToDefaults() {
-        for (String stored : new String[]{null, "", "1;0;1;0;netflix", "v2|x|y", "v2|9|0|a|1|1|3", "garbage"}) {
+        for (String stored : new String[]{null, "", "1;0;1;0;netflix", "v2|x|y", "v2|0|0||1|1|0", "v3|9|0|a|1|1|3", "garbage"}) {
             Filters decoded = Filters.decode(stored);
             assertEquals(stored, new TreeSet<>(Collections.singleton(Filters.YEAR_CURRENT)), decoded.years);
             assertTrue(stored, decoded.services.isEmpty());
-            assertTrue(stored, decoded.here && decoded.vpn);
+            assertTrue(stored, decoded.here && !decoded.vpn);
             assertEquals(stored, 0, decoded.minRating);
         }
     }

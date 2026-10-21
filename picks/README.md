@@ -19,7 +19,7 @@ Set `sdk.dir` in ignored `local.properties` if necessary.
 Optional repo-root `secrets.properties` keys: `TMDB_TOKEN` (TMDB v3 API key),
 `STREAMING_AVAILABILITY_KEY`, `OMDB_KEY`. Missing file/keys produce empty BuildConfig
 fields. No keys are included in source. A missing TMDB key displays a Spanish setup
-message; missing availability key uses conservative TMDB Mexico availability;
+message; a missing Streaming Availability key only means cards open the service app without a deep link;
 missing OMDb key skips optional ratings.
 
 **BuildConfig embeds credentials in the APK; this is not secure secret storage.**
@@ -33,63 +33,54 @@ directory cleanup also removes generated builds; rerun Gradle to recreate them.
 
 ## Behavior and boundaries
 
-- Three independently loaded rows: global trends, household-provider popularity,
-  and merged anime trends. Cards show posters, optional ratings, service and country.
-- Household services and VPN country order live in `Rules.java`. Mexico always wins
-  over VPN. Unknown availability permits only TMDB-confirmed household service in
-  Mexico; a definitive empty availability response does not use that fallback.
-- General JSON source responses and posters expire after six hours. Streaming
-  Availability and OMDb expire after fourteen days. Availability data and quota
-  ledger live in app-private `filesDir`; other responses/posters use `cacheDir`.
-- Fresh availability requests reserve one of thirty daily slots **before** sending,
-  including failures. The ledger persists across restart, uses the device's local
-  calendar date, refuses corrupt/future state, and serializes reservations across
-  overlapping Activity instances. Clearing app data resets it; do not clear app
-  data to bypass the provider's quota.
-- Jikan, Kitsu and AniList start independently. Failures are skipped. Anime titles
-  merge through normalized English/romaji aliases and rank by distinct source
-  count, then best source rank. TMDB Japanese animation is the fallback if feeds
-  fail, matches are absent, or no matched title passes availability filtering.
+- **Screen**: tabs Inicio · Películas · Series · Anime · Asiáticas plus a "Filtros"
+  button; a hero (focused title's backdrop, details, a large "▶ Ver en <servicio>"
+  button); rows of 16:9 cards; a fixed bottom bar "OK: ver · Atrás: salir" with the
+  TMDB attribution. Inicio has three rows (Tendencias globales, Lo más popular en tus
+  servicios, Series coreanas y asiáticas); anime lives in its own tab.
+- **D-pad**: every focusable gets a thick white border, glow and a calm 1.06 scale.
+  Down from the tabs reaches the hero button; Up from the first row reaches it too,
+  and Up from it returns to the tabs. Edges swallow the key instead of losing focus.
+  The filter panel is a vertical list of sections, each one row of large chips
+  (Left/Right inside, Up/Down between, Down from the last to "Aplicar"); selected
+  chips are filled with a check mark. Back closes the panel, or exits.
+- **Availability** comes only from TMDB watch providers (flatrate): Mexico by
+  provider id (ad tiers and channels included), the VPN countries by provider name.
+  Default filters show only what plays in Mexico; "Con VPN" is enabled from Filtros.
+  Saved filters carry a version (`v3`); older saved values reset to the defaults.
+- **Streaming Availability** is called only when the user presses a card or the hero
+  button, to get the deep link for the chosen service and country (14-day per-title
+  cache, 30 fresh lookups a day). Without a link the service app is launched.
+- **Volume**: 3 TMDB pages per list; per-service discover (MX, flatrate) for every
+  service, current-year query first then popularity, de-duplicated. Requests share a
+  gate of 8 concurrent calls; TMDB lists are cached ~6 h, watch providers 7 days,
+  OMDb 14 days. OMDb ratings load lazily for the focused title and visible cards.
+- Anime merges Jikan, Kitsu and AniList (skipped when failing) with TMDB Japanese
+  animation as fallback. Asiáticas splits Korean, Chinese, Japanese (live action) and
+  Thai.
+- Household services and VPN country order live in `Rules.java`; Mexico always wins
+  over VPN. Deep links use `ACTION_VIEW` sent to the service package with `source=30`
+  in a fresh task; VPN selections show the Windscribe reminder first.
+- Text is Outfit (copied from the launcher, OFL, see `FONT-LICENSE-OFL.txt`); body
+  text is at least 20 units, near-white over a strong scrim. Sizes are written for a
+  1440x810 unit screen and scale with the real display. Motion is soft (400 ms
+  backdrop crossfade) and follows the system animator scale.
 - HTTPS calls have 4-second connection/read timeouts plus a 9.5-second disconnect
-  guard. Requests are not retried automatically. Responses are bounded to 4 MiB.
-- Deep links use `ACTION_VIEW`; unavailable/invalid links fall back to each service's
-  leanback launch intent. VPN selections show the Windscribe reminder first.
-- `onResume` refreshes expired responses without main-thread disk/network I/O.
-  Empty/failed rows can retry on resume after one minute. Cards stream in as they
-  pass filtering, before optional ratings complete. Images have an 8 MiB memory
-  cache and a 24 MiB disk budget.
+  guard, no automatic retries, responses bounded to 4 MiB. Images are downsampled
+  RGB_565 with a size-capped memory cache and a 96 MiB disk cache.
+- `onResume` refreshes expired responses without main-thread I/O; empty or failed rows
+  retry after one minute.
 
 ## Verification and source references
 
-JUnit 4 tests cover availability preference/exclusion, normalization, alias merging
-and ranking, expiry, persisted/concurrent daily quotas, synthetic JSON fixtures,
-request construction, optional/missing keys, fallback behavior and row isolation.
-Parsers and orchestration do not depend on BuildConfig or Android UI classes.
+JUnit 4 tests cover provider-id mapping and the availability decision from TMDB
+fixtures, the filter model (defaults, multi-select, summary, version reset), tab/row
+assembly and de-duplication, request construction and paging, the request gate,
+quota and cache expiry, parsers and anime merging. Logic does not depend on
+BuildConfig or Android UI classes. The UI itself is checked on the TV, not in unit tests.
 
-During implementation, the requested Gradle command stopped before configuration:
-the sandbox denied the home-directory Gradle lock write. A copied temporary
-Gradle cache also failed because local socket binding was denied, including with
-daemon-disabled flags. **No RED/GREEN result, successful compilation, signed APK,
-device navigation or deep-link execution has been observed in this environment.**
-The tests were authored before their implementations, but remain unexecuted.
-
-The secret-prefix scan returned no matches. Independent static verification found
-three defects, corrected with regression tests: overlapping-Activity quota races,
-stale refreshed country/link bindings, and anime fallback before final filtering.
-Runtime verification remains necessary; T3 device installation is out of scope.
-
-API references used for endpoint/schema alignment:
-
-- [TMDB discover](https://developer.themoviedb.org/reference/discover-movie)
-- [Streaming Availability quickstart](https://docs.movieofthenight.com/guide/quickstart)
-  and [show model](https://docs.movieofthenight.com/resource/shows)
-- [Kitsu JSON:API](https://kitsu.docs.apiary.io/)
-- [Jikan v4](https://docs.api.jikan.moe/)
-- [AniList GraphQL](https://docs.anilist.co/guide/introduction)
-- [OMDb](https://www.omdbapi.com/)
-
-No live API calls were made for verification. Fixtures are small handwritten
-examples, not recorded provider responses. AniList documentation returned HTTP 403
-and full show-model documentation timed out during lookup; those parsers follow
-the task's supplied fields. Provider availability/deep-link behavior needs live
-verification. TMDB text attribution is explicitly allowed by this task.
+API references: [TMDB discover](https://developer.themoviedb.org/reference/discover-movie),
+[TMDB watch providers](https://developer.themoviedb.org/reference/movie-watch-providers),
+[Streaming Availability](https://docs.movieofthenight.com/guide/quickstart),
+[Kitsu](https://kitsu.docs.apiary.io/), [Jikan v4](https://docs.api.jikan.moe/),
+[AniList](https://docs.anilist.co/guide/introduction), [OMDb](https://www.omdbapi.com/).

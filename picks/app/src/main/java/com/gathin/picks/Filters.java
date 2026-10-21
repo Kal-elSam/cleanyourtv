@@ -6,15 +6,15 @@ import com.gathin.picks.Models.*;
 /** The filter panel's choices and how they narrow and rank already-fetched cards. No Android, no network. */
 public final class Filters {
     public static final int YEAR_CURRENT = 0, YEAR_PREVIOUS = 1, YEAR_OLDER = 2;
-    private static final String VERSION = "v2";
+    private static final String VERSION = "v3";
 
     /** Every set below is multi-select; an empty set means "no restriction". */
     public final Set<Integer> years = new TreeSet<>(Collections.singleton(YEAR_CURRENT));
     public final Set<String> services = new TreeSet<>();
     /** TMDB genre ids; a title matches when it has any of them. */
     public final Set<Integer> genres = new TreeSet<>();
-    /** Availability: in Mexico ("Aquí") and/or through a VPN country. Both off behaves as both on. */
-    public boolean here = true, vpn = true;
+    /** Availability: in Mexico ("Aquí", on by default) and/or through a VPN country (off by default). Both off behaves as both on. */
+    public boolean here = true, vpn = false;
     /** Minimum TMDB vote average: 0 (all), 7 or 8. */
     public int minRating = 0;
 
@@ -24,6 +24,9 @@ public final class Filters {
         filters.years.clear();
         return filters;
     }
+
+    /** True while nothing differs from a fresh install, so the screen can skip the summary line. */
+    public boolean isDefault() { return encode().equals(new Filters().encode()); }
 
     public List<Card> apply(List<Card> cards, int currentYear) {
         List<Card> current = new ArrayList<>(), rest = new ArrayList<>();
@@ -83,13 +86,14 @@ public final class Filters {
             if (name != null) genreLabels.add(name);
         }
         if (!genreLabels.isEmpty()) parts.add(String.join(", ", genreLabels));
-        if (hereAllowed() && !vpnAllowed()) parts.add("Solo aquí");
-        else if (vpnAllowed() && !hereAllowed()) parts.add("Solo con VPN");
+        // "Only here" is the default and needs no mention.
+        if (hereAllowed() && vpnAllowed()) parts.add("Aquí y con VPN");
+        else if (vpnAllowed()) parts.add("Solo con VPN");
         if (minRating > 0) parts.add(minRating + "+");
         return parts.isEmpty() ? "Sin filtros" : String.join(" · ", parts);
     }
 
-    /** Compact form for SharedPreferences: v2|years|genres|services|here|vpn|minRating */
+    /** Compact form for SharedPreferences: v3|years|genres|services|here|vpn|minRating */
     public String encode() {
         return String.join("|", VERSION, join(years), join(genres), String.join(",", services),
             here ? "1" : "0", vpn ? "1" : "0", Integer.toString(minRating));

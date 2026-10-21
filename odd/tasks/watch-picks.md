@@ -22,6 +22,8 @@ Branch: main (pushed to fork branch `sony-bravia-vh21`, per owner: "aqui no necs
 - **S14 — Full UI redesign.** User: "hay que mejjorar 100% el ui de la aplicacin por que es demasiaso gnerica y mala, los filtros son demasiasdo rudimentarios tambien" and approved the proposed design ("sí, avanza con ese diseño"): hero area with the focused title's backdrop, title, year, genres, ratings, short synopsis, "Ver en <servicio>" and availability badge, smooth backdrop crossfade and ambient glow like the launcher; top tabs Inicio · Películas · Series · Anime · Asiáticas; side filter panel with all options visible (service chips with logos, Año 2026 / 2025 / Anteriores, multi-select genres, Disponibilidad Aquí / Con VPN, nota mínima 7+ / 8+), a summary line and "Limpiar"; larger landscape cards with service logo and VPN marker, focus scale like the launcher tiles; skeleton loading.
 - **S15 — Many more titles, every service.** User: "tambien veo demasiadas pocas peliculas, tampoco esta coenctados lso demas servicios que si tenemos". Availability for showing a title comes from TMDB watch providers (all countries, no quota); Streaming Availability is used only on click to get the deep link (cached). Several TMDB pages per source, and per-service discover so Max, Paramount+ and Apple TV+ are represented.
 
+- **S16 — Easy for older people.** User: "tambien cosndiera que personas mayores podrian usarlo, asi que debe de ser de facil uso y intuitivbo" and "en genral,m el visual se piuerde un poco, algunos buttosn de filtros por ejemnpo no son tan sencillos de mover", accepting the proposed list: larger text (card titles ~30% larger, nothing small at 3 m), higher contrast (no gray text over images, stronger hero scrim), unmistakable focus (thick white border plus glow), full service names instead of initials, big "▶ Ver en <servicio>" hero button, fixed hint "OK: ver · Atrás: salir", no VPN by default (only what plays directly in Mexico; VPN enabled from Filtros), fewer rows on Inicio with the most relevant first, softer animations; fix clipped card year/rating line, stray "2026" under the tabs, cramped TMDB footer; D-pad navigation must never lose the focus and the filter panel must be simple to move through.
+
 ## Tasks
 
 | ID | Specs | Route | Status | Evidence |
@@ -34,6 +36,8 @@ Branch: main (pushed to fork branch `sony-bravia-vh21`, per owner: "aqui no necs
 | T5 | S13 | inline (launcher pinned_app) | done | UsageOrder.pinFirst RED→GREEN, launcher suite green; screenshot: Recomendados first in dock |
 
 | T6 | S14 S15 | delegated (team-builder; Writer reason: context backstop, large UI unit) | done (pending owner check on TV) | 104 tests pass (parent re-ran); installed, hero + tabs + landscape cards render with live data |
+
+| T7 | S16 | delegated (team-builder, same writer as T6; context backstop) | done (pending owner check) | 108 tests pass (parent re-ran); TV screenshot: thick white focus, Ver en button, full service names, hint bar |
 
 ## Log
 
@@ -49,3 +53,4 @@ Branch: main (pushed to fork branch `sony-bravia-vh21`, per owner: "aqui no necs
 - L9 User: "hay que mejjorar 100% el ui de la aplicacin por que es demasiaso gnerica y mala, los filtros son demasiasdo rudimentarios tambien"
 - L10 User: "sí, avanza con ese diseño, tambien veo demasiadas pocas peliculas, tampoco esta coenctados lso demas servicios que si tenemos"
 - L11 Analysis: rows used one TMDB page; Streaming Availability 30/day cap gated which titles appear. TMDB MX provider ids: Netflix 8, Prime 119, Disney 337, HBO Max 1899, Paramount Plus 531, Apple TV 350, Crunchyroll 283.
+- L12 User: "si, mejoro bastamnte, pero aun hay algunos detalles visuales com otal que mejorar, tambien cosndiera que personas mayores podrian usarlo, asi que debe de ser de facil uso y intuitivbo" / "tgambienla navbegacion con elk control tien ciertos detalles" / "pues en genral,m el visual se piuerde un poco, algunos buttosn de filtros por ejemnpo no son tan sencillos de mover, me explico? sumadoa todo lo que dijiste anteiroemente"

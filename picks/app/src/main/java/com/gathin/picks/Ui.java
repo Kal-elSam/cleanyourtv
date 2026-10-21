@@ -14,10 +14,15 @@ import android.widget.TextView;
  */
 final class Ui {
     static final int BG = 0xFF060406, TILE = 0xFF1C1C1E, TILE_RAISED = 0xFF2C2C2E;
-    static final int TEXT = 0xFFFFFFFF, TEXT_DIM = 0xBFFFFFFF, TEXT_FAINT = 0x80FFFFFF;
+    // Near-white only: nothing gray over artwork, and body text never below 20 units.
+    static final int TEXT = 0xFFFFFFFF, TEXT_DIM = 0xF0FFFFFF, TEXT_FAINT = 0xD9FFFFFF;
+    static final int ACCENT = 0xFF1FA383;
+    /** Focus border, at least 4 dp at any display size. */
+    static final float FOCUS_BORDER = 5f;
+    static final float MIN_TEXT = 20f;
     static final int GREEN = 0xFF34C759, AMBER = 0xFFFFB020;
-    /** The launcher's tile focus scale is subtle; cards here are bigger so they use the spec's 1.08. */
-    static final float FOCUS_SCALE = 1.08f;
+    /** Calm focus scale; ViewPropertyAnimator and ValueAnimator both follow the system animator scale. */
+    static final float FOCUS_SCALE = 1.06f;
 
     final Context context;
     final float unit;
@@ -63,6 +68,23 @@ final class Ui {
         shape.setColor(color);
         shape.setSize(dp(size), dp(size));
         return shape;
+    }
+
+    /** White glow under a focused view (API 28+ coloured shadow) by raising it; the border is drawn by the caller. */
+    void prepareGlow(android.view.View view) {
+        if (android.os.Build.VERSION.SDK_INT >= 28) {
+            view.setOutlineSpotShadowColor(0xFFFFFFFF);
+            view.setOutlineAmbientShadowColor(0xFFFFFFFF);
+        }
+    }
+
+    void focusMotion(android.view.View view, boolean focused, float scale) {
+        view.animate().scaleX(focused ? scale : 1f).scaleY(focused ? scale : 1f)
+            .translationZ(focused ? dp(12) : 0).setDuration(150).start();
+    }
+
+    static int darken(int color, float keep) {
+        return Color.rgb(Math.round(Color.red(color) * keep), Math.round(Color.green(color) * keep), Math.round(Color.blue(color) * keep));
     }
 
     static int withAlpha(int color, int alpha) { return Color.argb(alpha, Color.red(color), Color.green(color), Color.blue(color)); }

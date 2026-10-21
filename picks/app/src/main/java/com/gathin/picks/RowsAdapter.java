@@ -21,6 +21,8 @@ final class RowsAdapter extends RecyclerView.Adapter<RowsAdapter.RowHolder> {
         String ratingFor(Card card);
         /** Asks for the ratings of a title that is on screen; the host refreshes the card when they arrive. */
         void wantRatings(Card card);
+        /** Up from the first row: the hero's watch button. */
+        void focusHero();
     }
 
     /** One visible row. No cards means a skeleton row. */
@@ -52,7 +54,7 @@ final class RowsAdapter extends RecyclerView.Adapter<RowsAdapter.RowHolder> {
         cardPool.setMaxRecycledViews(1, 16);
     }
 
-    int rowHeight() { return ui.dp(34 + ART_HEIGHT + 86); }
+    int rowHeight() { return ui.dp(46 + 14 + ART_HEIGHT + 12 + 28 + 6 + 26 + 18); }
 
     void submit(List<RowItem> next) {
         List<RowItem> old = new ArrayList<>(items);
@@ -91,8 +93,8 @@ final class RowsAdapter extends RecyclerView.Adapter<RowsAdapter.RowHolder> {
         row.setClipChildren(false);
         row.setClipToPadding(false);
         row.setLayoutParams(new RecyclerView.LayoutParams(-1, rowHeight()));
-        TextView heading = ui.text("", 21, Ui.TEXT, ui.medium);
-        heading.setPadding(ui.dp(48), ui.dp(8), 0, ui.dp(10));
+        TextView heading = ui.text("", 26, Ui.TEXT, ui.medium);
+        heading.setPadding(ui.dp(48), ui.dp(8), 0, ui.dp(6));
         row.addView(heading);
         RecyclerView cards = new RecyclerView(ui.context);
         cards.setLayoutManager(new CardsLayoutManager());
@@ -130,7 +132,7 @@ final class RowsAdapter extends RecyclerView.Adapter<RowsAdapter.RowHolder> {
     final class RowHolder extends RecyclerView.ViewHolder {
         final TextView heading;
         final RecyclerView recycler;
-        final CardsAdapter cards = new CardsAdapter();
+        final CardsAdapter cards = new CardsAdapter(this);
         String rowId;
         RowHolder(View itemView, TextView heading, RecyclerView recycler) {
             super(itemView);
@@ -158,8 +160,9 @@ final class RowsAdapter extends RecyclerView.Adapter<RowsAdapter.RowHolder> {
 
     final class CardsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         private final List<Card> cards = new ArrayList<>();
+        private final RowHolder owner;
 
-        CardsAdapter() { setHasStableIds(false); }
+        CardsAdapter(RowHolder owner) { this.owner = owner; }
 
         void submit(List<Card> next) {
             List<Card> old = new ArrayList<>(cards);
@@ -189,7 +192,7 @@ final class RowsAdapter extends RecyclerView.Adapter<RowsAdapter.RowHolder> {
         @Override public int getItemCount() { return cards.isEmpty() ? SKELETON_CARDS : cards.size(); }
 
         @Override public RecyclerView.ViewHolder onCreateViewHolder(ViewGroup parent, int viewType) {
-            return viewType == TYPE_SKELETON ? new SkeletonHolder() : new CardHolder();
+            return viewType == TYPE_SKELETON ? new SkeletonHolder() : new CardHolder(this);
         }
 
         @Override public void onBindViewHolder(RecyclerView.ViewHolder holder, int position) {
@@ -239,7 +242,7 @@ final class RowsAdapter extends RecyclerView.Adapter<RowsAdapter.RowHolder> {
         final GradientDrawable ring;
         Card card;
 
-        CardHolder() {
+        CardHolder(CardsAdapter adapter) {
             super(new LinearLayout(ui.context));
             LinearLayout root = (LinearLayout) itemView;
             root.setOrientation(LinearLayout.VERTICAL);
@@ -264,44 +267,58 @@ final class RowsAdapter extends RecyclerView.Adapter<RowsAdapter.RowHolder> {
             art = new ImageView(ui.context);
             art.setScaleType(ImageView.ScaleType.CENTER_CROP);
             artFrame.addView(art, new FrameLayout.LayoutParams(-1, -1));
-            serviceBadge = ui.text("", 11, 0xFFFFFFFF, ui.medium);
-            serviceBadge.setPadding(ui.dp(7), ui.dp(3), ui.dp(7), ui.dp(3));
+            serviceBadge = ui.text("", 16, 0xFFFFFFFF, ui.medium);
+            serviceBadge.setPadding(ui.dp(10), ui.dp(4), ui.dp(10), ui.dp(4));
             FrameLayout.LayoutParams badgeParams = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.START);
             badgeParams.setMargins(ui.dp(8), ui.dp(8), 0, 0);
             artFrame.addView(serviceBadge, badgeParams);
-            vpnPill = ui.text("VPN", 11, 0xFF101010, ui.medium);
-            vpnPill.setPadding(ui.dp(7), ui.dp(3), ui.dp(7), ui.dp(3));
+            vpnPill = ui.text("VPN", 16, 0xFF101010, ui.medium);
+            vpnPill.setPadding(ui.dp(10), ui.dp(4), ui.dp(10), ui.dp(4));
             vpnPill.setBackground(ui.rounded(Ui.AMBER, 8));
             FrameLayout.LayoutParams vpnParams = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.END);
             vpnParams.setMargins(0, ui.dp(8), ui.dp(8), 0);
             artFrame.addView(vpnPill, vpnParams);
-            ring = ui.rounded(0x00000000, 14, 0xFFFFFFFF, 3f);
+            ring = ui.rounded(0x00000000, 14, 0xFFFFFFFF, Ui.FOCUS_BORDER);
             ring.setAlpha(0);
             artFrame.setForeground(ring);
             root.addView(artFrame, new LinearLayout.LayoutParams(-1, ui.dp(ART_HEIGHT)));
 
-            name = ui.text("", 16, Ui.TEXT, ui.medium);
+            name = ui.text("", 22, Ui.TEXT, ui.medium);
             name.setSingleLine(true);
             name.setEllipsize(TextUtils.TruncateAt.END);
             LinearLayout.LayoutParams nameParams = new LinearLayout.LayoutParams(-1, -2);
-            nameParams.topMargin = ui.dp(11);
+            nameParams.topMargin = ui.dp(12);
             root.addView(name, nameParams);
-            sub = ui.text("", 13, Ui.TEXT_DIM, ui.regular);
+            sub = ui.text("", 20, Ui.TEXT_DIM, ui.regular);
             sub.setSingleLine(true);
             sub.setEllipsize(TextUtils.TruncateAt.END);
             LinearLayout.LayoutParams subParams = new LinearLayout.LayoutParams(-1, -2);
-            subParams.topMargin = ui.dp(5);
+            subParams.topMargin = ui.dp(6);
             root.addView(sub, subParams);
 
             root.setOnFocusChangeListener((view, focused) -> {
                 float scale = focused ? Ui.FOCUS_SCALE : 1f;
                 view.animate().scaleX(scale).scaleY(scale).setDuration(150).start();
-                // Raising the card keeps it above its neighbours; the white shadow is the soft glow.
+                // Raising the card keeps it above its neighbours; the white shadow is the glow, the ring the border.
                 view.setTranslationZ(focused ? ui.dp(1) : 0);
                 artFrame.animate().translationZ(focused ? ui.dp(14) : 0).setDuration(150).start();
-                ring.setAlpha(focused ? 235 : 0);
+                ring.setAlpha(focused ? 255 : 0);
                 artFrame.invalidate();
                 if (focused && card != null) host.onFocused(card);
+            });
+            // The focus never leaves the grid by accident: edges swallow the key, the first row hands Up to the hero.
+            root.setOnKeyListener((view, keyCode, event) -> {
+                if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
+                int at = getBindingAdapterPosition(), rowAt = adapter.owner.getBindingAdapterPosition();
+                switch (keyCode) {
+                    case KeyEvent.KEYCODE_DPAD_LEFT: return at == 0;
+                    case KeyEvent.KEYCODE_DPAD_RIGHT: return at == adapter.getItemCount() - 1;
+                    case KeyEvent.KEYCODE_DPAD_DOWN: return rowAt == RowsAdapter.this.getItemCount() - 1;
+                    case KeyEvent.KEYCODE_DPAD_UP:
+                        if (rowAt == 0) { host.focusHero(); return true; }
+                        return false;
+                    default: return false;
+                }
             });
             root.setOnClickListener(view -> { if (card != null) host.onChosen(card); });
         }
@@ -311,8 +328,8 @@ final class RowsAdapter extends RecyclerView.Adapter<RowsAdapter.RowHolder> {
             Title title = next.title;
             String service = next.choice.option.service;
             name.setText(title.name);
-            serviceBadge.setText(Rules.serviceShort(service));
-            serviceBadge.setBackground(ui.rounded(Rules.serviceColor(service), 8));
+            serviceBadge.setText(Rules.badgeName(service));
+            serviceBadge.setBackground(ui.rounded(Ui.darken(Rules.serviceColor(service), 0.62f), 10));
             vpnPill.setVisibility(next.choice.vpn() ? View.VISIBLE : View.GONE);
             bindRating();
             itemView.setContentDescription(title.name + ", " + Rules.serviceName(service) + ", " + Format.badge(next.choice));

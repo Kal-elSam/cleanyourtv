@@ -58,7 +58,6 @@ public final class Tabs {
                 rows.add(new RowSpec("trending", "Tendencias globales", RowSpec.TRENDING, "", Collections.emptyList()));
                 rows.add(discover("popular", "Lo más popular en tus servicios", "",
                     new Discover("movie").service(WatchProviders.HOUSEHOLD), new Discover("tv").service(WatchProviders.HOUSEHOLD)));
-                rows.add(animeTrending());
                 rows.add(discover("asian", "Series coreanas y asiáticas", "",
                     new Discover("tv").languages("ko|zh|ja|th").liveAction()));
                 return rows;

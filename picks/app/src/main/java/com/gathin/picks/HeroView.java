@@ -19,14 +19,15 @@ import com.gathin.picks.Models.*;
  */
 final class HeroView extends FrameLayout {
     private static final long ART_DEBOUNCE_MS = 150;
-    private static final long CROSSFADE_MS = 250;
+    private static final long CROSSFADE_MS = 400;
 
     private final Ui ui;
     private final BitmapLoader bitmaps;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final ImageView base, top;
     private final GlowView glow;
-    private final TextView service, badge, title, meta, overview, hint;
+    private final TextView service, badge, title, meta, overview, watch;
+    private int watchColor = Ui.ACCENT;
     private final int artWidth;
     private String wanted = "";
     private Runnable pendingArt;
@@ -50,44 +51,52 @@ final class HeroView extends FrameLayout {
         LinearLayout badges = new LinearLayout(ui.context);
         badges.setOrientation(LinearLayout.HORIZONTAL);
         badges.setGravity(Gravity.CENTER_VERTICAL);
-        service = ui.text("", 15, Ui.TEXT, ui.medium);
-        service.setPadding(ui.dp(12), ui.dp(6), ui.dp(14), ui.dp(6));
+        service = ui.text("", 20, Ui.TEXT, ui.medium);
+        service.setPadding(ui.dp(14), ui.dp(7), ui.dp(16), ui.dp(7));
         service.setCompoundDrawablePadding(ui.dp(8));
-        service.setBackground(ui.rounded(0x33FFFFFF, 14));
+        service.setBackground(ui.rounded(0x59000000, 18));
         badges.addView(service);
-        badge = ui.text("", 14, 0xFF101010, ui.medium);
-        badge.setPadding(ui.dp(12), ui.dp(6), ui.dp(12), ui.dp(6));
+        badge = ui.text("", 20, 0xFF101010, ui.medium);
+        badge.setPadding(ui.dp(14), ui.dp(7), ui.dp(14), ui.dp(7));
         LinearLayout.LayoutParams badgeParams = new LinearLayout.LayoutParams(-2, -2);
         badgeParams.setMarginStart(ui.dp(10));
         badges.addView(badge, badgeParams);
         column.addView(badges);
 
-        title = ui.text("", 40, Ui.TEXT, ui.medium);
+        title = ui.text("", 42, Ui.TEXT, ui.medium);
         title.setMaxLines(2);
         title.setEllipsize(TextUtils.TruncateAt.END);
         LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(-1, -2);
         titleParams.topMargin = ui.dp(14);
         column.addView(title, titleParams);
-        meta = ui.text("", 17, Ui.TEXT_DIM, ui.regular);
+        meta = ui.text("", 21, Ui.TEXT, ui.regular);
         meta.setSingleLine(true);
         meta.setEllipsize(TextUtils.TruncateAt.END);
         LinearLayout.LayoutParams metaParams = new LinearLayout.LayoutParams(-1, -2);
         metaParams.topMargin = ui.dp(10);
         column.addView(meta, metaParams);
-        overview = ui.text("", 16, Ui.TEXT_DIM, ui.light);
-        overview.setMaxLines(3);
+        overview = ui.text("", 20, Ui.TEXT, ui.regular);
+        overview.setMaxLines(2);
         overview.setEllipsize(TextUtils.TruncateAt.END);
         overview.setLineSpacing(0, 1.15f);
         LinearLayout.LayoutParams overviewParams = new LinearLayout.LayoutParams(-1, -2);
         overviewParams.topMargin = ui.dp(10);
         column.addView(overview, overviewParams);
-        hint = ui.text("", 14, Ui.TEXT_FAINT, ui.regular);
-        LinearLayout.LayoutParams hintParams = new LinearLayout.LayoutParams(-1, -2);
-        hintParams.topMargin = ui.dp(12);
-        column.addView(hint, hintParams);
+        watch = ui.text("", 26, Ui.TEXT, ui.medium);
+        watch.setGravity(Gravity.CENTER);
+        watch.setMinHeight(ui.dp(64));
+        watch.setPadding(ui.dp(34), ui.dp(12), ui.dp(34), ui.dp(12));
+        watch.setFocusable(true);
+        watch.setId(View.generateViewId());
+        watch.setClickable(true);
+        ui.prepareGlow(watch);
+        watch.setOnFocusChangeListener((v, focused) -> { paintWatch(); ui.focusMotion(v, focused, Ui.FOCUS_SCALE); });
+        LinearLayout.LayoutParams watchParams = new LinearLayout.LayoutParams(-2, -2);
+        watchParams.topMargin = ui.dp(14);
+        column.addView(watch, watchParams);
 
-        LayoutParams columnParams = new LayoutParams(ui.dp(640), -2, Gravity.BOTTOM | Gravity.START);
-        columnParams.setMargins(ui.dp(48), 0, 0, ui.dp(22));
+        LayoutParams columnParams = new LayoutParams(ui.dp(780), -2, Gravity.BOTTOM | Gravity.START);
+        columnParams.setMargins(ui.dp(48), 0, 0, ui.dp(16));
         addView(column, columnParams);
         showEmpty();
     }
@@ -105,11 +114,11 @@ final class HeroView extends FrameLayout {
         Bitmap bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(bitmap);
         Paint paint = new Paint();
-        paint.setShader(new LinearGradient(0, 0, w, 0, new int[]{0xE0060406, 0x66060406, 0x00060406},
-            new float[]{0f, 0.45f, 0.8f}, Shader.TileMode.CLAMP));
+        paint.setShader(new LinearGradient(0, 0, w, 0, new int[]{0xF2060406, 0xB3060406, 0x00060406},
+            new float[]{0f, 0.55f, 0.92f}, Shader.TileMode.CLAMP));
         canvas.drawRect(0, 0, w, h, paint);
-        paint.setShader(new LinearGradient(0, 0, 0, h, new int[]{0x00060406, 0x00060406, 0xCC060406, 0xFF060406},
-            new float[]{0f, 0.5f, 0.85f, 1f}, Shader.TileMode.CLAMP));
+        paint.setShader(new LinearGradient(0, 0, 0, h, new int[]{0x00060406, 0x66060406, 0xE6060406, 0xFF060406},
+            new float[]{0f, 0.4f, 0.8f, 1f}, Shader.TileMode.CLAMP));
         canvas.drawRect(0, 0, w, h, paint);
         paint.setShader(new LinearGradient(0, 0, 0, h, new int[]{0xA6060406, 0x00060406}, new float[]{0f, 0.28f},
             Shader.TileMode.CLAMP));
@@ -125,7 +134,7 @@ final class HeroView extends FrameLayout {
         title.setText("Recomendados");
         meta.setText("");
         overview.setText("");
-        hint.setText("");
+        watch.setVisibility(GONE);
     }
 
     /** Shows a card's details at once; its backdrop follows after the debounce. */
@@ -140,17 +149,26 @@ final class HeroView extends FrameLayout {
         String serviceKey = card.choice.option.service;
         service.setVisibility(VISIBLE);
         service.setText(Rules.serviceName(serviceKey));
-        service.setCompoundDrawablesRelativeWithIntrinsicBounds(ui.dot(Rules.serviceColor(serviceKey), 12), null, null, null);
+        service.setCompoundDrawablesRelativeWithIntrinsicBounds(ui.dot(Rules.serviceColor(serviceKey), 16), null, null, null);
         badge.setVisibility(VISIBLE);
         badge.setText(Format.badge(card.choice));
-        badge.setBackground(ui.rounded(card.choice.vpn() ? Ui.AMBER : Ui.GREEN, 14));
+        badge.setBackground(ui.rounded(card.choice.vpn() ? Ui.AMBER : Ui.GREEN, 18));
         title.setText(card.title.name);
         meta.setText(Format.metaLine(card.title, genreNames, omdb));
         overview.setText(card.title.overview.isEmpty() ? "Sin sinopsis disponible." : card.title.overview);
-        hint.setText("OK  ·  Ver en " + Rules.serviceName(serviceKey));
+        watchColor = Rules.serviceColor(serviceKey);
+        watch.setVisibility(VISIBLE);
+        watch.setText("▶  Ver en " + Rules.serviceName(serviceKey));
+        paintWatch();
     }
 
-    void setBusy(Card card) { hint.setText("Abriendo " + Rules.serviceName(card.choice.option.service) + "…"); }
+    void setBusy(Card card) { watch.setText("Abriendo " + Rules.serviceName(card.choice.option.service) + "…"); }
+
+    TextView watchButton() { return watch; }
+
+    private void paintWatch() {
+        watch.setBackground(ui.rounded(Ui.darken(watchColor, 0.62f), 16, watch.hasFocus() ? 0xFFFFFFFF : 0x00000000, Ui.FOCUS_BORDER));
+    }
 
     private void requestArt(String url) {
         if (url.equals(wanted)) return;

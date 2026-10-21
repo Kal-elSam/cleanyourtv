@@ -157,17 +157,9 @@ public final class Rules {
         }
     }
 
-    /** One to three characters standing in for a service logo on small badges. */
-    public static String serviceShort(String service) {
-        switch (service) {
-            case "prime": return "P";
-            case "disney": return "D+";
-            case "hbo": return "M";
-            case "apple": return "tv+";
-            case "paramount": return "P+";
-            case "crunchyroll": return "CR";
-            default: return "N";
-        }
+    /** The service name shown on card badges: always spelled out, never initials. */
+    public static String badgeName(String service) {
+        return service.equals("hbo") ? "Max" : serviceName(service);
     }
 
     public static String servicePackage(String service) {

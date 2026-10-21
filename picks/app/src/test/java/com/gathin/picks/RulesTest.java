@@ -79,13 +79,22 @@ public class RulesTest {
         assertEquals("", Rules.linkFor(null, new Option("mx", "netflix", "")));
         assertEquals("", Rules.linkFor(Collections.singletonList(new Option("mx", "netflix", "")), new Option("mx", "netflix", "")));
     }
-    @Test public void everyHouseholdServiceHasABrandColourAndShortName() {
+    @Test public void everyHouseholdServiceHasABrandColourAndBadgeName() {
         Set<Integer> colours = new HashSet<>();
         for (String service : Rules.SERVICES) {
             assertTrue(service, colours.add(Rules.serviceColor(service)));
-            assertFalse(service, Rules.serviceShort(service).isEmpty());
+            assertFalse(service, Rules.badgeName(service).isEmpty());
         }
         assertEquals(0xFFE50914, Rules.serviceColor("netflix"));
         assertEquals(0xFFF47521, Rules.serviceColor("crunchyroll"));
+    }
+    @Test public void cardBadgesUseTheFullServiceName() {
+        assertEquals("Netflix", Rules.badgeName("netflix"));
+        assertEquals("Max", Rules.badgeName("hbo"));
+        assertEquals("Disney+", Rules.badgeName("disney"));
+        assertEquals("Prime Video", Rules.badgeName("prime"));
+        assertEquals("Paramount+", Rules.badgeName("paramount"));
+        assertEquals("Apple TV+", Rules.badgeName("apple"));
+        assertEquals("Crunchyroll", Rules.badgeName("crunchyroll"));
     }
 }

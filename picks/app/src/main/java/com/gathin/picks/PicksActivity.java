@@ -103,7 +103,7 @@ public final class PicksActivity extends Activity implements RowsAdapter.Host, F
         LinearLayout header = new LinearLayout(this);
         header.setOrientation(LinearLayout.VERTICAL);
         header.addView(buildTabBar());
-        summary = ui.text("", 15, Ui.TEXT_DIM, ui.regular);
+        summary = ui.text("", 20, Ui.TEXT, ui.regular);
         summary.setSingleLine(true);
         summary.setEllipsize(android.text.TextUtils.TruncateAt.END);
         summary.setPadding(ui.dp(14), ui.dp(10), 0, 0);
@@ -111,7 +111,7 @@ public final class PicksActivity extends Activity implements RowsAdapter.Host, F
         FrameLayout.LayoutParams headerParams = new FrameLayout.LayoutParams(-1, -2, Gravity.TOP);
         headerParams.setMargins(ui.dp(34), ui.dp(26), ui.dp(48), 0);
         top.addView(header, headerParams);
-        content.addView(top, new LinearLayout.LayoutParams(-1, 0, 55f));
+        content.addView(top, new LinearLayout.LayoutParams(-1, 0, 52f));
 
         LinearLayout lower = new LinearLayout(this);
         lower.setOrientation(LinearLayout.VERTICAL);
@@ -131,17 +131,34 @@ public final class PicksActivity extends Activity implements RowsAdapter.Host, F
         emptyMessage.setPadding(ui.dp(80), 0, ui.dp(80), 0);
         rowsHost.addView(emptyMessage, new FrameLayout.LayoutParams(-1, -1));
         lower.addView(rowsHost, new LinearLayout.LayoutParams(-1, 0, 1f));
-        TextView footer = ui.text("TMDB  ·  This product uses the TMDB API but is not endorsed or certified by TMDB.", 11,
-            Ui.TEXT_FAINT, ui.regular);
-        footer.setPadding(ui.dp(48), 0, ui.dp(48), ui.dp(12));
-        lower.addView(footer);
-        content.addView(lower, new LinearLayout.LayoutParams(-1, 0, 45f));
+        lower.addView(buildHintBar());
+        content.addView(lower, new LinearLayout.LayoutParams(-1, 0, 48f));
         screen.addView(content, new FrameLayout.LayoutParams(-1, -1));
 
         panel = new FilterPanel(ui, this);
         screen.addView(panel, new FrameLayout.LayoutParams(-1, -1));
         setContentView(screen);
         updateSummary();
+    }
+
+    /** Fixed bottom bar: what the remote does, with the TMDB attribution on its own right-hand side. */
+    private View buildHintBar() {
+        LinearLayout bar = new LinearLayout(this);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setBackgroundColor(0xFF0E0E10);
+        bar.setPadding(ui.dp(48), ui.dp(8), ui.dp(48), ui.dp(8));
+        TextView hint = ui.text("OK: ver  ·  Atrás: salir", 20, Ui.TEXT, ui.medium);
+        bar.addView(hint, new LinearLayout.LayoutParams(-2, -2));
+        TextView tmdb = ui.text("TMDB  ·  This product uses the TMDB API but is not endorsed or certified by TMDB.", 14,
+            Ui.TEXT_DIM, ui.regular);
+        tmdb.setGravity(Gravity.END);
+        tmdb.setSingleLine(true);
+        tmdb.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams tmdbParams = new LinearLayout.LayoutParams(0, -2, 1f);
+        tmdbParams.setMarginStart(ui.dp(32));
+        bar.addView(tmdb, tmdbParams);
+        return bar;
     }
 
     private View buildTabBar() {
@@ -152,11 +169,15 @@ public final class PicksActivity extends Activity implements RowsAdapter.Host, F
         tabViews = new TextView[Tabs.NAMES.length];
         for (int i = 0; i < tabViews.length; i++) {
             final int which = i;
-            TextView view = ui.text(Tabs.NAMES[i], 19, Ui.TEXT, ui.medium);
-            view.setPadding(ui.dp(18), ui.dp(9), ui.dp(18), ui.dp(9));
+            TextView view = ui.text(Tabs.NAMES[i], 23, Ui.TEXT, ui.medium);
+            view.setMinHeight(ui.dp(52));
+            view.setGravity(Gravity.CENTER);
+            view.setPadding(ui.dp(22), ui.dp(8), ui.dp(22), ui.dp(8));
+            ui.prepareGlow(view);
             view.setFocusable(true);
             view.setClickable(true);
-            view.setOnFocusChangeListener((v, focused) -> { styleTab(which); popOnFocus(v, focused); });
+            view.setId(View.generateViewId());
+            view.setOnFocusChangeListener((v, focused) -> { styleTab(which); ui.focusMotion(v, focused, Ui.FOCUS_SCALE); });
             view.setOnClickListener(v -> selectTab(which));
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-2, -2);
             params.setMarginEnd(ui.dp(6));
@@ -165,35 +186,75 @@ public final class PicksActivity extends Activity implements RowsAdapter.Host, F
         }
         View spacer = new View(this);
         bar.addView(spacer, new LinearLayout.LayoutParams(0, 1, 1f));
-        filtersButton = ui.text("Filtros", 18, Ui.TEXT, ui.medium);
-        filtersButton.setPadding(ui.dp(20), ui.dp(9), ui.dp(20), ui.dp(9));
+        filtersButton = ui.text("Filtros", 23, Ui.TEXT, ui.medium);
+        filtersButton.setMinHeight(ui.dp(52));
+        filtersButton.setGravity(Gravity.CENTER);
+        filtersButton.setPadding(ui.dp(26), ui.dp(8), ui.dp(26), ui.dp(8));
+        filtersButton.setId(View.generateViewId());
+        ui.prepareGlow(filtersButton);
         filtersButton.setFocusable(true);
         filtersButton.setClickable(true);
-        filtersButton.setOnFocusChangeListener((v, focused) -> {
-            v.setBackground(ui.rounded(focused ? 0x66FFFFFF : 0x33FFFFFF, 20));
-            popOnFocus(v, focused);
-        });
-        filtersButton.setBackground(ui.rounded(0x33FFFFFF, 20));
+        filtersButton.setOnFocusChangeListener((v, focused) -> { styleFiltersButton(); ui.focusMotion(v, focused, Ui.FOCUS_SCALE); });
+        styleFiltersButton();
         filtersButton.setOnClickListener(v -> openFilters());
         bar.addView(filtersButton);
+        wireHeaderFocus();
         return bar;
     }
 
-    private void popOnFocus(View view, boolean focused) {
-        float scale = focused ? 1.06f : 1f;
-        view.animate().scaleX(scale).scaleY(scale).setDuration(120).start();
+    private void styleFiltersButton() {
+        filtersButton.setBackground(ui.rounded(filtersButton.hasFocus() ? 0x73FFFFFF : 0x40FFFFFF, 22,
+            filtersButton.hasFocus() ? 0xFFFFFFFF : 0x00000000, Ui.FOCUS_BORDER));
     }
 
     private void styleTab(int which) {
         TextView view = tabViews[which];
         boolean selected = which == tab, focused = view.hasFocus();
-        view.setTextColor(selected || focused ? Ui.TEXT : Ui.TEXT_DIM);
-        view.setBackground(ui.rounded(focused ? 0x66FFFFFF : selected ? 0x33FFFFFF : 0x00000000, 20));
+        view.setTextColor(Ui.TEXT);
+        // Selected is a filled pill; focus adds the thick white border, so the two never look alike.
+        view.setBackground(ui.rounded(selected ? 0x66FFFFFF : focused ? 0x33FFFFFF : 0x00000000, 22,
+            focused ? 0xFFFFFFFF : 0x00000000, Ui.FOCUS_BORDER));
     }
+
+    /** Down from the tabs reaches the hero button; Up and the sides stop at the bar instead of wandering. */
+    private void wireHeaderFocus() {
+        int watchId = hero.watchButton().getId();
+        for (int i = 0; i < tabViews.length; i++) {
+            tabViews[i].setNextFocusDownId(watchId);
+            tabViews[i].setNextFocusUpId(tabViews[i].getId());
+            tabViews[i].setNextFocusLeftId(i == 0 ? tabViews[i].getId() : tabViews[i - 1].getId());
+            tabViews[i].setNextFocusRightId(i == tabViews.length - 1 ? filtersButton.getId() : tabViews[i + 1].getId());
+        }
+        filtersButton.setNextFocusDownId(watchId);
+        filtersButton.setNextFocusUpId(filtersButton.getId());
+        filtersButton.setNextFocusRightId(filtersButton.getId());
+        filtersButton.setNextFocusLeftId(tabViews[tabViews.length - 1].getId());
+        TextView watch = hero.watchButton();
+        watch.setNextFocusLeftId(watch.getId());
+        watch.setNextFocusRightId(watch.getId());
+        watch.setOnClickListener(v -> { if (heroCard != null) onChosen(heroCard); });
+        watch.setOnKeyListener((v, keyCode, event) -> {
+            if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
+            if (keyCode == KeyEvent.KEYCODE_DPAD_UP) { tabViews[tab].requestFocus(); return true; }
+            if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) { focusFirstCard(); return true; }
+            return false;
+        });
+    }
+
+    private void focusFirstCard() {
+        RecyclerView.ViewHolder holder = rowsView.findViewHolderForAdapterPosition(0);
+        if (!(holder instanceof RowsAdapter.RowHolder)) return;
+        RecyclerView cards = ((RowsAdapter.RowHolder) holder).recycler;
+        View first = cards.getChildCount() > 0 ? cards.getChildAt(0) : null;
+        if (first != null && first.isFocusable()) first.requestFocus();
+    }
+
+    @Override public void focusHero() { hero.watchButton().requestFocus(); }
 
     private void selectTab(int which) {
         tab = which;
         specs = Tabs.rows(which, LocalDate.now().getYear());
+        if (hero != null) hero.watchButton().setNextFocusUpId(tabViews[which].getId());
         for (int i = 0; i < tabViews.length; i++) styleTab(i);
         heroCard = null;
         ensureLoaded();
@@ -202,7 +263,9 @@ public final class PicksActivity extends Activity implements RowsAdapter.Host, F
     }
 
     private void updateSummary() {
-        summary.setText(filters.summary(LocalDate.now().getYear(), genreNames));
+        // The untouched defaults need no explanation (and a lone "2026" under the tabs looked like a stray label).
+        summary.setText(filters.isDefault() ? "" : "Filtros: " + filters.summary(LocalDate.now().getYear(), genreNames));
+        summary.setVisibility(filters.isDefault() ? View.GONE : View.VISIBLE);
     }
 
     private void openFilters() {

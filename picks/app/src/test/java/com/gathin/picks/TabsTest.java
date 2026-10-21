@@ -20,8 +20,8 @@ public class TabsTest {
     @Test public void tabNamesFollowTheSpec() {
         assertArrayEquals(new String[]{"Inicio", "Películas", "Series", "Anime", "Asiáticas"}, Tabs.NAMES);
     }
-    @Test public void inicioKeepsTheFourOriginalRows() {
-        assertEquals(Arrays.asList("Tendencias globales", "Lo más popular en tus servicios", "Anime en tendencia",
+    @Test public void inicioHasThreeRowsAndAnimeStaysInItsTab() {
+        assertEquals(Arrays.asList("Tendencias globales", "Lo más popular en tus servicios",
             "Series coreanas y asiáticas"), headings(Tabs.HOME));
     }
     @Test public void moviesTabHasReleasesPopularAndOneRowPerService() {
@@ -84,7 +84,7 @@ public class TabsTest {
             Set<String> ids = new HashSet<>();
             for (RowSpec row : Tabs.rows(tab, 2026)) assertTrue(row.id, ids.add(row.id));
         }
-        assertEquals(Tabs.rows(Tabs.HOME, 2026).get(2).id, Tabs.rows(Tabs.ANIME, 2026).get(0).id);
+        assertEquals("anime", Tabs.rows(Tabs.ANIME, 2026).get(0).id);
     }
     @Test public void mergedRowDropsRepeatsPutsCurrentYearFirstThenPopularity() {
         Title a = title(1, "movie", 2024, 90), b = title(2, "movie", 2026, 10), c = title(3, "tv", 2026, 50),
